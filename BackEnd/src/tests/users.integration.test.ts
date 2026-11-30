@@ -29,6 +29,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
+import { sign } from "crypto";
 
 const supabaseUrl = (process.env.SUPABASE_URL ?? "").trim();
 const supabaseKey = (process.env.SUPABASE_KEY ?? "").trim();
@@ -277,6 +278,32 @@ describe.runIf(appCanUseAccounts)("real database: user routes", () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Username and password are required" });
   });
+  it("returns 400 when starring with an invalid bigint menuItemId", async() =>{
+    const agent = await signIn(alice);
+
+    for(const menuItemId of ["pizaa", "1.5", "9223372036854775808"]){
+      await agent
+        .put(`/api/users/${aliceId}/favorite-menu-items/${menuItemId}`)
+        .expect(400, {error: "invalid menuItemId type"});
+    }
+  });
+  it("returns 400 when starring with a text menuItemId", async() =>{
+    const agent = await signIn(alice);
+
+    await agent
+      .put(`/api/users/${aliceId}/favorite-menu-items/pizza`)
+        .expect(400, {error: "invalid menuItemId type"});
+
+  })
+  it("correctly returns 400 when unstarring with an invalid menuItemId", async() =>{
+    const agent = await signIn(alice);
+
+    for(const menuItemId of ["pizaa", "1.5", "9223372036854775808"]){
+      await agent
+        .delete(`/api/users/${aliceId}/favorite-menu-items/${menuItemId}`)
+        .expect(400, {error: "invalid menuItemId type"});
+    }
+  })
 });
 
 describe.runIf(appCanUseAccounts)("real database: profile edits through the RPCs", () => {

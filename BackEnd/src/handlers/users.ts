@@ -330,6 +330,10 @@ async function setFavoriteMenuItem(
 
   const {id, menuItemId} = req.params;
 
+  if(!/^[0-9]{1,19}$/.test(menuItemId)||BigInt(menuItemId) > 9223372036854775807n){
+    return res.status(400).json({error: "invalid menuItemId type"});
+  }
+
   const {data, error} = await supabaseAdmin.rpc("set_favorite_menu_item", 
   {
     p_user_id: id,
