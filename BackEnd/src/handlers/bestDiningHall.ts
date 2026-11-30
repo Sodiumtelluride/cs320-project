@@ -64,6 +64,7 @@ type MealRow = {
 
 export interface RankInput {
   favorites: string[];
+  favoriteMenuItemIds?: string[];
   allergies: string[];
   /** The halls to rank, in the order ties should resolve to. */
   halls: DiningHall[];
@@ -419,6 +420,24 @@ export async function rankDiningHalls(input: RankInput): Promise<RankedHall[]> {
     names.set(hall.id, hall.name);
     points.set(hall.id, 0);
   }
+  
+  const scoredStars = new Set<string>();
+
+  for(const menuItemId of input.favoriteMenuItemIds ?? []){
+    for(const item of byId.get(menuItemId) ?? []){
+      const hallPoints = points.get(item.hallId);
+      const key = `${item.hallId}: ${menuItemId}`;
+
+      if(hallPoints === undefined || scoredStars.has(key)){
+        continue;
+      }
+      if(item.allergens.some((allergen)=> blocked.has(allergen.toLowerCase()))){
+        continue;
+      }
+      scoredStars.add(key);
+      points.set(item.hallId, hallPoints + TOP_MATCH_POINTS);
+    }
+  }
 
   const searched = new Set<string>();
   for (const favorite of favorites) {
@@ -451,6 +470,9 @@ export async function rankDiningHalls(input: RankInput): Promise<RankedHall[]> {
         // One dish can be on the menu at several commons the same day; each of
         // them genuinely serves it, so each of them gets the points.
         if (awarded.has(item.hallId) || !points.has(item.hallId)) continue;
+        if(scoredStars.has(`${item.hallId}: ${item.itemId}`)){
+          continue;
+        }
         awarded.add(item.hallId);
         points.set(item.hallId, (points.get(item.hallId) ?? 0) + award);
       }
@@ -570,7 +592,7 @@ export function createBestDiningHallHandler(
       }
 
       const profile = toUserDetails(data as unknown as UserRow);
-      if (!profile.favoriteFoods.length) {
+      if (!profile.favoriteFoods.length && !profile.favoriteMenuItems.length) {
         return res.status(404).json({ error: "no favorite foods on this profile" });
       }
 
@@ -613,6 +635,7 @@ export function createBestDiningHallHandler(
 
       const ranked = await rankDiningHalls({
         favorites: profile.favoriteFoods,
+        favoriteMenuItemIds: profile.favoriteMenuItems.map((item)=> item.menuItemId),
         allergies: profile.allergies,
         halls,
         items,

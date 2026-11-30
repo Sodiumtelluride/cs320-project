@@ -24,6 +24,7 @@ type mealItems = {
     meal_id: number;
     menu_item_id: number;
     station: string;
+    price: string|null;
 }
 type foodInfoJob = {
     menuItemId: number;
@@ -199,11 +200,13 @@ export async function populateMenuLocations(locationId: number, menusNode: DataN
             const food = foods[i]!;
             const itemJob = uniqueJobs[i]!;
 
+            const scrapedPrice = itemJob.itemNode.data.get("price");
 
             mealItems.push({
                 meal_id: mealId,
                 menu_item_id: food.id,
-                station: itemJob.stationName
+                station: itemJob.stationName,
+                price: typeof scrapedPrice === "string" ? scrapedPrice.trim() || null : null
             });
 
             foodInfoJob.push({

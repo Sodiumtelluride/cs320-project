@@ -14,6 +14,7 @@ type FoodSummary = {
     name: string;
     dietaryTags: string[];
     carbonRating: CarbonRating;
+    price: string|null;
 };
 
 type Station = {
@@ -61,6 +62,7 @@ export type MenuItem = {
 type MealItem = {
     meal_id: number;
     station: string|null;
+    price: string|null
     menu_items: MenuItem|null;
 }
 
@@ -105,6 +107,7 @@ async function getLocation(slug: string){
 type MealWithItems = meal & {
     meal_items: {
         station: string | null;
+        price: string|null;
         menu_items: MenuItem | null;
     }[];
 };
@@ -117,6 +120,7 @@ async function getDayData(locationId: number, date: string) {
             meal_type,
             meal_items (
                 station,
+                price,
                 menu_items (
                     *,
                     menu_item_ingredients (
@@ -145,6 +149,7 @@ async function getDayData(locationId: number, date: string) {
         row.meal_items.map(item => ({
             meal_id: row.id,
             station: item.station,
+            price: item.price,
             menu_items: item.menu_items
         }))
     );
@@ -244,7 +249,8 @@ export function buildDayMenu(meals: meal[], items: MealItem[], grabngo: boolean)
                 id: food.id,
                 name: food.name,
                 dietaryTags: food.dietaryTags,
-                carbonRating: food.carbonRating
+                carbonRating: food.carbonRating,
+                price: row.price,
             });
             foods[food.id] = food;
         }
