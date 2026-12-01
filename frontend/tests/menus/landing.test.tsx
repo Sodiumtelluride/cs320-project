@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AuthProvider } from "@/components/auth/auth-provider";
+import { authAdapter } from "@/lib/auth";
 import Home from "@/app/page";
 import About from "@/app/about/page";
 import MenusRoute from "@/app/menus/page";
@@ -21,7 +23,7 @@ afterEach(() => {
 
 describe("Dining landing and navigation", () => {
   it("opens with four linked dining halls rather than the About content", () => {
-    render(<Home />);
+    render(<AuthProvider adapter={{ ...authAdapter, getUser: async () => null }}><Home /></AuthProvider>);
     expect(screen.getByRole("heading", { name: "Choose where to eat" })).toBeTruthy();
     for (const hall of DEMO_DINING_HALLS) {
       expect(screen.getByRole("link", { name: `View ${hall.name} menu` }).getAttribute("href")).toBe(`/menus?hall=${hall.id}`);
