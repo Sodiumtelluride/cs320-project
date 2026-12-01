@@ -40,6 +40,7 @@ function PersonalPick() {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (attempt === 0) return;
     const controller = new AbortController();
     recommendation(controller.signal).then(value => {
       if (!controller.signal.aborted) setResult(value);
@@ -48,6 +49,11 @@ function PersonalPick() {
     });
     return () => controller.abort();
   }, [attempt]);
+
+  if (attempt === 0) return <>
+    <p className="text-sm">Find an open dining hall serving your favorite foods.</p>
+    <Button onClick={() => setAttempt(1)}>Find my dining hall<ArrowRight aria-hidden="true" /></Button>
+  </>;
 
   return <>
     <p role="status" className="text-sm">{result?.message ?? (failed ? "Your recommendation is unavailable right now." : "Checking the current menus…")}</p>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { authAdapter } from "@/lib/auth";
 import Home from "@/app/page";
@@ -22,6 +22,30 @@ afterEach(() => {
 });
 
 describe("Dining landing and navigation", () => {
+  it("requests a signed-in user's recommendation only on click and retries on demand", async () => {
+    const fetchPick = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({
+        diningHall: { id: "worcester", name: "Worcester" }, meal: "lunch", date: "2026-10-19",
+      }));
+    const adapter = { ...authAdapter, getUser: async () => ({ id: "1", email: "student@example.edu" }) };
+    render(<AuthProvider adapter={adapter}><Home /></AuthProvider>);
+
+    const findPick = await screen.findByRole("button", { name: "Find my dining hall" });
+    expect(fetchPick).not.toHaveBeenCalled();
+    fireEvent.click(findPick);
+
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(fetchPick).toHaveBeenCalledTimes(1);
+    expect(fetchPick).toHaveBeenCalledWith("/api/search/best-dining-hall", expect.objectContaining({ credentials: "include" }));
+    fireEvent.click(retry);
+
+    const card = screen.getByRole("region", { name: "Best dining hall for you" });
+    const menu = await within(card).findByRole("link", { name: "View Worcester menu" });
+    expect(menu.getAttribute("href")).toBe("/menus?hall=worcester&date=2026-10-19&meal=lunch");
+    expect(fetchPick).toHaveBeenCalledTimes(2);
+  });
+
   it("opens with four linked dining halls rather than the About content", () => {
     render(<AuthProvider adapter={{ ...authAdapter, getUser: async () => null }}><Home /></AuthProvider>);
     expect(screen.getByRole("heading", { name: "Choose where to eat" })).toBeTruthy();
