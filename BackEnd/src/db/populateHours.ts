@@ -40,7 +40,7 @@ export function parseHours(postedHours: string){
         };
     }
 
-    const times = postedHours.split(/[ - ]/);
+    const times = postedHours.split(" - ");
 
     if(times.length !== 2){
         throw new Error("invalid hours");
@@ -56,7 +56,7 @@ export async function populateHours(date: string){
     const hours = await scrapeHoursForDate(date);
 
     if(!hours.length){
-        throw new Error("No hours found");
+        console.warn("No hours published")
     }
 
     for (const {name, postedHours} of hours){
