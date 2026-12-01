@@ -130,6 +130,7 @@ function results(
 
 function rankedFor(input: {
   favorites: string[];
+  favoriteMenuItemIds?: string[]
   allergies?: string[];
   halls?: DiningHall[];
   items?: TodayItem[];
@@ -137,6 +138,7 @@ function rankedFor(input: {
 }) {
   return rankDiningHalls({
     favorites: input.favorites,
+    favoriteMenuItemIds: input.favoriteMenuItemIds ?? [],
     allergies: input.allergies ?? [],
     halls: input.halls ?? HALLS,
     items: input.items ?? [],
@@ -468,6 +470,36 @@ describe("rankDiningHalls", () => {
     expect(state.searches).toHaveLength(1);
     expect(state.searches[0]?.query).toBe("pizza");
   });
+
+  it("doesn't count a starred item with an allergen", async() =>{
+    const ranked = await rankedFor({
+      favorites: [],
+      favoriteMenuItemIds: ["123"],
+      allergies: ["dairy"],
+      items: [{itemId: 123, name: "Pizza", hallId: 4, allergens: ["Milk"]}],
+      byQuery:{},
+    })
+
+    expect(ranked.find((hall)=> hall.id === 4)?.points).toBe(0);
+    expect(state.searches).toHaveLength(0);
+  })
+  it("counts a starred item with a menu item id", async() =>{
+    const ranked = await rankedFor({
+      favorites: [],
+      favoriteMenuItemIds: ["123"],
+      items: [{itemId: 123, name: "Pizza", hallId: 4, allergens: []}, {itemId: 124, name: "Pizza", hallId: 2, allergens: []}],
+      byQuery:{},
+    })
+
+    expect(ranked[0]).toEqual({
+      id:4,
+      name: "franklin",
+      points: TOP_MATCH_POINTS,
+    });
+
+    expect(ranked.find((hall)=> hall.id ===2)?.points).toBe(0);
+    expect(state.searches).toHaveLength(0);
+  })
 });
 
 // ---------------------------------------------------------------------------
@@ -479,7 +511,7 @@ const USER_ID = "123e4567-e89b-42d3-a456-426614174000";
 const USER_ROW = {
   user_id: USER_ID,
   username: "alice",
-  favorite_foods: [{ food_name: "pizza" }],
+  favorite_foods: [{ food_name: "pizza" , menu_item_id: null}],
   allergies: [{ allergy_name: "dairy" }],
 };
 

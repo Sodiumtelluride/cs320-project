@@ -9,6 +9,11 @@ const locationNames: Record<string, string> = {
     "Berkshire Dining Commons": "berkshire"
 };
 
+type LocationHours = {
+    name: string;
+    postedHours: string;
+}
+
 export function convertTime(time: string): string {
     time = time.trim().toUpperCase();
 
@@ -22,8 +27,16 @@ export function convertTime(time: string): string {
         throw new Error("invalid time");
     }
 
-    let hours = Number(match[1])%12;
-    const minutes = match[2]?? "00";
+    let hours = Number(match[1]);
+    const minutes = match[2] ?? "00";
+
+    if(hours<1 || hours>12 || Number(minutes)>59){
+        throw new Error("invalid time");
+    }
+
+    hours = hours % 12;
+
+    
 
     if(match[3] == "PM"){
         hours +=12;
@@ -52,8 +65,7 @@ export function parseHours(postedHours: string){
     };
 }
 
-export async function populateHours(date: string){
-    const hours = await scrapeHoursForDate(date);
+export async function populateLocationHours(hours: LocationHours[], date: string){
 
     if(!hours.length){
         console.warn("No hours published")
@@ -76,5 +88,10 @@ export async function populateHours(date: string){
             throw error;
         }  
     }
+}
+
+export async function populateHours(date: string){
+    const hours = await scrapeHoursForDate(date);
+    await populateLocationHours(hours, date);
 }
 
