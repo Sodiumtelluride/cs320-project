@@ -8,9 +8,10 @@ import type { DiningHall } from "@/lib/menus/types";
 interface DiningLandingPageProps {
   diningHalls?: readonly DiningHall[];
   notice?: string;
+  recommendation?: React.ReactNode;
 }
 
-export function DiningLandingPage({ diningHalls = DEMO_DINING_HALLS, notice }: DiningLandingPageProps) {
+export function DiningLandingPage({ diningHalls = DEMO_DINING_HALLS, notice, recommendation }: DiningLandingPageProps) {
   return (
     <>
       <section aria-labelledby="dining-title" className="max-w-3xl">
@@ -23,6 +24,7 @@ export function DiningLandingPage({ diningHalls = DEMO_DINING_HALLS, notice }: D
           <h2 id="locations-title" className="text-2xl font-semibold tracking-tight">Choose where to eat</h2>
           <p className="text-sm text-muted-foreground">{diningHalls.length} dining commons and more</p>
         </div>
+        {recommendation}
         {notice && <p role="alert" className="mb-5 rounded-md border bg-accent p-4 text-sm text-primary">{notice}</p>}
         {diningHalls.length ? <DiningHallCards diningHalls={diningHalls} /> : <p role="status">No dining halls are configured.</p>}
         <div className="mt-4"><DiningCategoryCards /></div>
