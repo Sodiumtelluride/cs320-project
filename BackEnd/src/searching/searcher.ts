@@ -34,7 +34,7 @@ export class Searcher{
     private async getData(){
         //const {data : mealData, error : mealError} = await supabase.from("menu_items").select("name, calories, clean_diet").limit(100000);
         const promise1 = await supabase.from("menu_items").select("id, name, clean_diet").limit(100000);
-        const promise2 = await supabase.from("menu_item_ingredients").select("menu_item_id, ingredient_id").limit(100000);
+        const promise2 = await supabase.from("menu_item_ingredients").select("menu_item_id, ingredient_id, order").limit(100000);
         const promise3 = await supabase.from("ingredients").select("id, name").limit(100000);
         const promise4 = await supabase.from("menu_item_allergens").select("menu_item_id, allergen_id").limit(100000);
         const promise5 = await supabase.from("allergens").select("id, name").limit(50);
@@ -86,8 +86,10 @@ export class Searcher{
             if(mealNode === undefined) continue;
             const ingredientsNode = mealNode.data.get("ingredients");
             if(ingredientsNode === undefined || typeof(ingredientsNode) === "string") continue;
-
-            ingredientsNode!.data.set((ingredientsNode!.data.size).toString(),ingredient);
+            const ingredientNode = new DataNode();
+            ingredientNode.data.set("ingredient", ingredient);
+            ingredientNode.data.set("orderValue", row.order)
+            ingredientsNode!.data.set((ingredientsNode!.data.size).toString(),ingredientNode);
         }
 
         for(const row of allergenMapData){
@@ -142,7 +144,7 @@ export class Searcher{
         for(const result of basicOrder){
             if(bestMeal === undefined){
                 bestMeal = result;
-                bestMeal.score = Infinity;
+                bestMeal.score += 100000000;
                 priorityQueue.push(bestMeal)
             } else {
                 result.score += this.mealSimilarity(bestMeal.id,result.id)/10;
@@ -211,10 +213,18 @@ export class Searcher{
         if(typeof(ingredientNode1) === "string" || typeof(ingredientNode2) === "string") return 0;
         const ingredients1 = this.getIngredientsFromNode(ingredientNode1);
         const ingredients2 = this.getIngredientsFromNode(ingredientNode2);
-
+        let i = ingredients1.length + 1;
+        let j = 0;
+        let weight1 = 0;
+        let weight2 = 0;
         for(const ingredient1 of ingredients1){
+            i--;
+            weight1 = i/ingredients1.length;
+            j = ingredients2.length + 1;
             for(const ingredient2 of ingredients2){
-                similarity += this.wordSimilarity(ingredient1, ingredient2, false) /(ingredients1.length * ingredients2.length);
+                j--;
+                weight2 = j/ingredients2.length;
+                similarity += this.wordSimilarity(ingredient1, ingredient2, false) /(ingredients1.length * ingredients2.length) * (weight1 * weight2);
             }
         }
 
@@ -234,15 +244,20 @@ export class Searcher{
     }
 
     private getIngredientsFromNode(ingredientNode : DataNode) : string[]{
-        const arr = [] as string[];
+        const arr = [] as {ingredient : string, order : number}[];
 
         for(const key of ingredientNode.data.keys()){
-            const val = ingredientNode.data.get(key);
-            if(typeof(val) !== "string") continue;
-            arr[Number(key)] = val;
+            const node = ingredientNode.data.get(key)!;
+            if(typeof(node) === "string") continue;
+            const ingredient = node.data.get("ingredient")!;
+            if(typeof(ingredient) !== "string") continue;
+            const order = node.data.get("orderValue")!;
+            if(typeof(order) !== "number") continue;
+            arr.push({ingredient : ingredient, order : order});
         }
-
-        return arr;
+        arr.sort((ingredient1, ingredient2) => ingredient1.order - ingredient2.order);
+        const arrLength = arr.length;
+        return arr.map((ingredient) => ingredient.ingredient).slice(0,arr.length/4 + 1);
     }
 
     private wordSimilarity(userSearch : string, mealName : string, isMealName = false) : number {
