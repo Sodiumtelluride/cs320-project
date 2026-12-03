@@ -1,4 +1,4 @@
-Task Title: Build YML File to Xchedule Daily Menu Populations
+Task Title: Build YML File to Schedule Daily Menu Populations
 
 ## Main Takeaways 
 

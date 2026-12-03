@@ -1,115 +1,264 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FoodSearch } from "@/components/search/food-search";
-import { filterSearchDemoItems, SEARCH_DEMO_ITEMS } from "@/components/search/search-demo-data";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+const ok = (body: unknown) => Promise.resolve(Response.json(body));
+const row = (id: number, mealName: string, score: number | null = 0) => ({ id, mealName, score });
 
-function openSearch(query = "") {
+beforeEach(() => { fetcher.mockReset(); vi.stubGlobal("fetch", fetcher); vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "0"); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
+
+function start(text = "") {
   render(<FoodSearch />);
-  const input = screen.getByRole("combobox", { name: "Search food items" });
+  const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Search food items" });
   fireEvent.focus(input);
-  if (query) fireEvent.change(input, { target: { value: query } });
+  if (text) fireEvent.change(input, { target: { value: text } });
   return input;
 }
+function request(index: number) {
+  return new URL(fetcher.mock.calls[index][0], "http://localhost");
+}
+function filters() {
+  fireEvent.click(screen.getByRole("button", { name: /^Search filters/ }));
+  return within(screen.getByRole("dialog", { name: "Search filters" }));
+}
 
-describe("Frontend-only food search", () => {
-  it("shows results without demo labels or a network request", () => {
-    const fetcher = vi.fn();
-    vi.stubGlobal("fetch", fetcher);
-    openSearch();
-    expect(screen.getAllByRole("option")).toHaveLength(SEARCH_DEMO_ITEMS.length);
-    expect(screen.queryByText(/demo|prototype|sample|preview/i)).toBeNull();
+describe("Catalogue search", () => {
+  it("makes no request for focus, blank text, or changing filters without text", async () => {
+    vi.useFakeTimers();
+    const input = start("   ");
+    const panel = filters();
+    fireEvent.click(panel.getByRole("checkbox", { name: "Milk" }));
+    fireEvent.click(panel.getByRole("button", { name: "Done" }));
+    fireEvent.keyDown(input, { key: "Enter" });
+    await act(() => vi.advanceTimersByTimeAsync(500));
     expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it("matches food names without case or surrounding whitespace sensitivity", () => {
-    openSearch("  SALMON  ");
-    expect(screen.getAllByRole("option")).toHaveLength(2);
-    expect(screen.getByRole("option", { name: /Grilled Salmon/ })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: /Cheese Pizza/ })).toBeNull();
-  });
-
-  it("supports arrows, wrapping, Home/End, and Escape", () => {
-    const input = openSearch();
-    const options = screen.getAllByRole("option");
-    fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input.getAttribute("aria-activedescendant")).toBe(options.at(-1)?.id);
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input.getAttribute("aria-activedescendant")).toBe(options[0].id);
-    fireEvent.keyDown(input, { key: "End" });
-    expect(input.getAttribute("aria-activedescendant")).toBe(options.at(-1)?.id);
-    fireEvent.keyDown(input, { key: "Home" });
-    expect(input.getAttribute("aria-activedescendant")).toBe(options[0].id);
-    fireEvent.keyDown(input, { key: "Escape" });
-    expect(input.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("previews keyboard selection and returns focus to search", async () => {
-    const input = openSearch("salmon");
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "Enter" });
-    const dialog = await screen.findByRole("dialog", { name: "Grilled Salmon" });
-    expect(within(dialog).getByText("Berkshire")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Back to search" }));
-    await waitFor(() => expect(document.activeElement).toBe(input));
+  it("keeps tied suggestions in backend order without a count, even when all scores are zero", async () => {
+    fetcher.mockImplementation(() => ok([row(37, "Chili"), row(15, "Cold noodles"), row(4, "Winter squash")]));
+    start("  rice & beans  ");
+    const options = await screen.findAllByRole("option");
+    expect(options.map(option => option.textContent)).toEqual(["Chili", "Cold noodles", "Winter squash"]);
+    expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
+    expect(request(0).pathname).toBe("/api/search/partial");
+    expect([...request(0).searchParams]).toEqual([["query", "rice & beans"]]); // No date or hall.
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("previews a mouse selection instead of navigating to a real food", async () => {
-    openSearch("pizza");
-    fireEvent.click(screen.getByRole("option", { name: /Cheese Pizza/ }));
-    expect(await screen.findByRole("dialog", { name: "Cheese Pizza" })).toBeTruthy();
+  it("shows the 20 highest scores while typing, counts all positive matches on Enter, and resets on edit", async () => {
+    const dishes = Array.from({ length: 25 }, (_, i) => row(i + 1, "Dish " + i, i));
+    fetcher.mockImplementation(url => ok(url.startsWith("/api/search?") ? [...dishes].reverse() : dishes));
+    const input = start("sal");
+    const suggestions = await screen.findAllByRole("option");
+    expect(suggestions.map(option => option.textContent)).toEqual(
+      Array.from({ length: 20 }, (_, i) => "Dish " + (24 - i))
+    );
+    expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
+    fireEvent.mouseMove(suggestions[0]);
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("24 results");
+    expect(screen.getAllByRole("option")).toHaveLength(24);
+    expect(screen.queryByRole("option", { name: "Dish 0" })).toBeNull();
+
+    fireEvent.change(input, { target: { value: "salmon" } });
+    expect(await screen.findAllByRole("option")).toHaveLength(20);
+    expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
   });
 
-  it("shows an empty state and handles navigation with no matches", () => {
-    const input = openSearch("zzzz");
-    fireEvent.keyDown(input, { key: "ArrowDown" });
+  it("shows serving halls independently of today's listings on the row and in the selected dish", async () => {
+    fetcher.mockImplementation(() => ok([
+      { ...row(1, "Chili"), locations: ["Berkshire", "Worcester"] },
+      { ...row(2, "Cold noodles"), locations: ["Franklin", "Hampshire"], locationsToday: ["Hampshire"] },
+      { ...row(3, "Pilaf"), locations: ["Franklin"], locationsToday: [] },
+      { ...row(4, "Stew"), locationsToday: ["Worcester"] },
+    ]));
+    start("food");
+    const [chili, noodles, pilaf, stew] = await screen.findAllByRole("option");
+    expect(chili.textContent).toBe("Chili Locations: Berkshire, Worcester");
+    expect(noodles.textContent).toBe("Cold noodles Locations: Franklin, Hampshire · Listed today at: Hampshire");
+    expect(pilaf.textContent).toBe("Pilaf Locations: Franklin · Not listed today");
+    expect(stew.textContent).toBe("Stew Listed today at: Worcester");
+    fireEvent.click(chili);
+    const dialog = within(await screen.findByRole("dialog", { name: "Chili" }));
+    expect(dialog.getByText("Locations: Berkshire, Worcester")).toBeTruthy();
+    expect(dialog.queryByText(/today/i)).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("omits unusable optional metadata without losing the dish or any other valid location information", async () => {
+    fetcher.mockImplementation(() => ok([
+      { ...row(1, "Tempeh"), locations: ["Franklin"], locationsToday: null },
+      { ...row(2, "Pasta"), locations: [" Berkshire ", "Berkshire"], locationsToday: [null] },
+      { ...row(3, "Rice"), locations: [null], locationsToday: ["Worcester"] },
+      { ...row(4, "Soup"), locations: [], locationsToday: "unknown" },
+    ]));
+    start("dish");
+    const options = await screen.findAllByRole("option");
+    expect(options.map(option => option.textContent)).toEqual([
+      "Tempeh Locations: Franklin", "Pasta Locations: Berkshire", "Rice Listed today at: Worcester", "Soup",
+    ]);
+  });
+
+  it("sends all choices to the backend; does not re-filter its response by names or missing allergen metadata", async () => {
+    fetcher.mockImplementation(url => ok(
+      new URL(url, "http://test").searchParams.has("filter")
+        ? [row(4, "Dish without allergen metadata")] : [row(9, "Unfiltered dish")]
+    ));
+    start("soy");
+    await screen.findByRole("option", { name: /Unfiltered dish/ });
+    const panel = filters();
+    expect(panel.getAllByRole("checkbox")).toHaveLength(14);
+    for (const label of ["Tree Nuts", "Milk", "Vegetarian", "Vegan", "Halal"]) {
+      fireEvent.click(panel.getByRole("checkbox", { name: label }));
+    }
+    fireEvent.click(panel.getByRole("button", { name: "Done" }));
+    await screen.findByRole("option", { name: /without allergen metadata/ });
+    expect(screen.queryByRole("option", { name: /Unfiltered dish/ })).toBeNull();
+    const filtered = request(fetcher.mock.calls.length - 1);
+    expect(filtered.searchParams.getAll("filter")).toEqual(["Tree Nuts", "Milk", "Vegetarian", "Plant Based", "Halal"]);
+    expect(filtered.searchParams.get("query")).toBe("soy");
+    const reopened = filters();
+    fireEvent.click(reopened.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(reopened.getByRole("button", { name: "Done" }));
+    await screen.findByRole("option", { name: /Unfiltered dish/ });
+    expect(request(fetcher.mock.calls.length - 1).searchParams.has("filter")).toBe(false);
+  });
+
+  it("debounces typing and ignores an older reply even if it arrives after the latest one", async () => {
+    let complete!: (value: Response) => void;
+    fetcher.mockImplementationOnce(() => new Promise<Response>(resolve => { complete = resolve; }));
+    fetcher.mockImplementation(() => ok([row(2, "New result")]));
+    const input = start("r");
+    fireEvent.change(input, { target: { value: "ri" } });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(request(0).searchParams.get("query")).toBe("ri");
+    fireEvent.change(input, { target: { value: "rice" } });
+    await screen.findByRole("option", { name: /New result/ });
+    expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    await act(async () => { complete(Response.json([row(1, "Stale result")])); });
+    expect(screen.queryByRole("option", { name: /Stale result/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear food search" }));
+    expect(input.value).toBe("");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([Infinity, 1_000_000_000])("keeps the top score (%s) and small positives, but drops other nulls, zero and negatives", async topScore => {
+    fetcher.mockImplementation(url => ok(url.startsWith("/api/search?") ? [
+      { ...row(7, "Full search first", topScore), diningHalls: ["Franklin", "Hampshire"] },
+      { ...row(8, "Full search second", 0.001), location: "Berkshire" },
+      row(9, "Zero"), row(10, "Negative", -1), row(11, "Unscored", null),
+    ] : [row(3, "Suggestion")]));
+    const input = start("rice");
+    await screen.findByRole("option", { name: /Suggestion/ });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText(/No items match/)).toBeTruthy();
-    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+    await screen.findByRole("option", { name: "Full search first Locations: Franklin, Hampshire" });
+    expect(screen.getByRole("option", { name: "Full search second Locations: Berkshire" })).toBeTruthy();
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(screen.getByText("2 results")).toBeTruthy();
+    expect(request(1).pathname).toBe("/api/search");
+    expect(request(1).searchParams.get("query")).toBe("rice");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("clears the query and restores all results", () => {
-    const input = openSearch("salmon");
-    fireEvent.click(screen.getByRole("button", { name: "Clear food search" }));
-    expect((input as HTMLInputElement).value).toBe("");
-    expect(screen.getAllByRole("option")).toHaveLength(SEARCH_DEMO_ITEMS.length);
+  it("shows an empty full search when even the first score is zero", async () => {
+    fetcher.mockImplementation(() => ok([row(1, "Rice"), row(2, "Soup")]));
+    const input = start("xyz");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("No result found");
+    expect(screen.getByText("0 results")).toBeTruthy();
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
-  it("applies multiple allergy filters, hides unknowns, and clears them", async () => {
-    const input = openSearch();
-    fireEvent.click(screen.getByRole("button", { name: "Allergy filters" }));
-    const dialog = await screen.findByRole("dialog", { name: /Allergy filters/ });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Milk" }));
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Fish" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
-    fireEvent.focus(input);
-    expect(screen.queryByRole("option", { name: /Cheese Pizza/ })).toBeNull();
-    expect(screen.queryByRole("option", { name: /Salmon/ })).toBeNull();
-    expect(screen.queryByRole("option", { name: /Chef’s Special/ })).toBeNull();
-    expect(screen.getByRole("option", { name: /Garden Salad/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Allergy filters, 2 selected" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    fireEvent.focus(input);
-    expect(screen.getAllByRole("option")).toHaveLength(SEARCH_DEMO_ITEMS.length);
+  it("distinguishes a failed request from a successfully empty list and allows retry", async () => {
+    fetcher.mockRejectedValueOnce(new TypeError("offline")).mockImplementation(() => ok([]));
+    const input = start("ramen");
+    await screen.findByRole("alert");
+    expect(screen.queryByText("No result found")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry search" }));
+    await screen.findByText("No result found");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
   });
 
-  it("closes on outside click and normal focus leaving the component", () => {
-    const input = openSearch();
-    fireEvent.pointerDown(document.body);
+  it.each([new Response(null, { status: 503 }), Response.json({ meals: [] }), Response.json([{ id: "oops", mealName: "Invalid" }])])(
+    "reports an HTTP or malformed reply as unavailable", async response => {
+      fetcher.mockResolvedValue(response);
+      start("soup");
+      await screen.findByRole("alert");
+      expect(screen.queryByText("No result found")).toBeNull();
+    }
+  );
+
+  it("keeps keyboard navigation and closes the results when focus leaves or someone presses Escape", async () => {
+    fetcher.mockImplementation(() => ok([row(1, "First"), row(2, "Second")]));
+    const input = start("dish");
+    const options = await screen.findAllByRole("option");
+    for (const [key, index] of [["ArrowUp", 1], ["ArrowDown", 0], ["End", 1], ["Home", 0]] as const) {
+      fireEvent.keyDown(input, { key }); expect(input.getAttribute("aria-activedescendant")).toBe(options[index].id);
+    }
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.focus(input); fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("listbox")).toBeNull();
-    fireEvent.focus(input);
-    fireEvent.blur(input, { relatedTarget: document.body });
+    fireEvent.focus(input); fireEvent.blur(input, { relatedTarget: document.body });
     expect(screen.queryByRole("listbox")).toBeNull();
   });
+});
 
-  it("combines name matching and allergen exclusions without changing fixtures", () => {
-    expect(filterSearchDemoItems("salmon", ["Fish"])).toHaveLength(0);
-    expect(filterSearchDemoItems("", ["Milk", "Fish"]).some((item) => item.allergens === null)).toBe(false);
-    expect(SEARCH_DEMO_ITEMS).toHaveLength(12);
+describe("Nutrition on selection", () => {
+  it("opens the in-page popup without calling an unpublished route, and returns to the same filtered search", async () => {
+    fetcher.mockImplementation(() => ok([row(12, "Broccoli")]));
+    const input = start();
+    const panel = filters();
+    fireEvent.click(panel.getByRole("checkbox", { name: "Milk" }));
+    fireEvent.click(panel.getByRole("button", { name: "Done" }));
+    fireEvent.change(input, { target: { value: "broc" } });
+    const dish = await screen.findByRole("option", { name: /Broccoli/ });
+    fireEvent.click(dish);
+    const dialog = within(await screen.findByRole("dialog", { name: "Broccoli" }));
+    expect(dialog.getByRole("heading", { name: "Nutrition Facts" })).toBeTruthy();
+    expect(dialog.queryByText(/today|^locations:/i)).toBeNull();
+    expect(dialog.getByText(/aren’t available in search yet/)).toBeTruthy();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog.getByRole("button", { name: /Close/ }));
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input.value).toBe("broc");
+    expect(screen.getByRole("button", { name: "Search filters, 1 selected" })).toBeTruthy();
+  });
+
+  it("when configured, loads facts only for the chosen ID (including a dish not listed today)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "1");
+    fetcher.mockImplementation(url => url.startsWith("/api/search-nutrition/")
+      ? ok({ nutrition: { calories: 236, sodium: { amount: 45, unit: "mg" } } })
+      : ok([{ ...row(14, "Falafel"), locationsToday: [] }, row(30, "Fava beans")]));
+    const input = start("fa");
+    await screen.findAllByRole("option");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const dialog = within(await screen.findByRole("dialog", { name: "Falafel" }));
+    expect(await dialog.findByText("236")).toBeTruthy();
+    expect(dialog.getByText("45mg")).toBeTruthy();
+    expect(request(1).pathname).toBe("/api/search-nutrition/14");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(input.value).toBe("fa");
+  });
+
+  it("distinguishes unavailable nutrition from a dish with no recorded values", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "1");
+    fetcher.mockImplementationOnce(() => ok([row(3, "Soup")]))
+      .mockImplementationOnce(() => ok({ error: "no nutrition service" }))
+      .mockImplementationOnce(() => ok({ nutrition: null }));
+    start("sou");
+    fireEvent.click(await screen.findByRole("option", { name: /Soup/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Soup" }));
+    await dialog.findByRole("alert");
+    fireEvent.click(dialog.getByRole("button", { name: "Try again" }));
+    expect(await dialog.findByText(/has not been provided/)).toBeTruthy();
   });
 });

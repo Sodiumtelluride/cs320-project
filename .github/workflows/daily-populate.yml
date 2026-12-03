@@ -2,7 +2,7 @@ name: Daily Menu Population
 
 on:
   schedule:
-    - cron: '5 0 * * *'
+    - cron: '24 0 * * *'
       timezone: 'America/New_York'
   workflow_dispatch:
 
@@ -34,3 +34,12 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           TZ: America/New_York
         run: npm run populate:daily
+      - name: Refresh backend search data
+        env:
+          SEARCH_REFRESH_URL: ${{ secrets.SEARCH_REFRESH_URL }}
+          SEARCH_REFRESH_TOKEN: ${{ secrets.SEARCH_REFRESH_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $SEARCH_REFRESH_TOKEN" \
+            "$SEARCH_REFRESH_URL"
