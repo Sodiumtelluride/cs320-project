@@ -60,7 +60,7 @@ app.use("/api/search/best-dining-hall", bestDiningHallRouter);
 /* ---------- Map Routes ---------- */
 app.use("/api/map", mapRouter);
 
-app.use("api/locations", hoursRouter)
+app.use("/api/locations", hoursRouter)
 // Ensure doesn't run on same port as Front End (Front End runs on 3000)
 const PORT = Number(process.env.PORT) || 3001;
 
