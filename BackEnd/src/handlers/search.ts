@@ -9,6 +9,10 @@ function enforceFilterArr(filter? :string | string[]) : string[]{
     return filter;
 }
 
+let cachedLocations = new Map<number, string[]>();
+let cachedDate = "";
+
+
 export async function search(
   request: Request<{}, {}, {}, SearchQuery>,
   response: Response
@@ -39,21 +43,9 @@ export async function partialSearch(
     
 }
 
-async function handleSearch(query : string, filter : string[], userID : number, isAdvanced : boolean){
-    const rawResult = await (isAdvanced? Searcher.getInstance().advancedSearch(query,filter) : Searcher.getInstance().partialInputSearch(query,filter));
+async function updateForDay(date : string) {
+    const locations = new Map<number, string[]>();
 
-    const slicedResult = rawResult.slice(0,50);
-    if(!isAdvanced) return slicedResult.map(result => ({mealInfo : result, locations : []}));
-    const finalResult = [] as {mealInfo : SearchResult, locations : string[]}[];
-
-
-    const mealIds = slicedResult.map(result => result.id)
-
-    const date = new Date();
-    
-    const today =date.getFullYear().toString() + "-" + (date.getMonth() + 1).toString().padStart(2, "0") + "-" + date.getDate().toString().padStart(2, "0");
-
-    const locationsMap = new Map<number, string[]>();
     const { data, error } = await supabase
     .from("meal_items")
     .select(`
@@ -63,7 +55,8 @@ async function handleSearch(query : string, filter : string[], userID : number, 
         locations!inner ( name )
         )
     `)
-    .in("menu_item_id", mealIds).eq("meals.date", today);
+    .eq("meals.date", date)
+    .limit(100000);
     if(error) {
         console.error(error);
         return [];
@@ -73,18 +66,34 @@ async function handleSearch(query : string, filter : string[], userID : number, 
         const locationName = (row.meals as any)?.locations?.name;
         if (!locationName) continue;
 
-        if (!locationsMap.has(row.menu_item_id)) {
-            locationsMap.set(row.menu_item_id, [locationName]);
+        if (!locations.has(row.menu_item_id)) {
+            locations.set(row.menu_item_id, [locationName]);
         } else {
-            const existing = locationsMap.get(row.menu_item_id)!;
+            const existing = locations.get(row.menu_item_id)!;
             if (!existing.includes(locationName)) {
                 existing.push(locationName);
             }
         }
     }
+    cachedLocations = locations;
+    cachedDate = date;
+}
+
+async function handleSearch(query : string, filter : string[], userID : number, isAdvanced : boolean){
+    const rawResult = await (isAdvanced? Searcher.getInstance().advancedSearch(query,filter) : Searcher.getInstance().partialInputSearch(query,filter));
+
+    const slicedResult = rawResult.slice(0,50);
+    if(!isAdvanced) return slicedResult.map(result => ({mealInfo : result, locations : []}));
+    const finalResult = [] as {mealInfo : SearchResult, locations : string[]}[];
+
+    const date = new Date();
+    
+    const today =date.getFullYear().toString() + "-" + (date.getMonth() + 1).toString().padStart(2, "0") + "-" + date.getDate().toString().padStart(2, "0");
+
+    if(today !== cachedDate) await updateForDay(today);
 
     for(const result of slicedResult){
-        const locations = locationsMap.get(result.id) ?? [];
+        const locations = cachedLocations.get(result.id) ?? [];
         finalResult.push({ mealInfo: result, locations });
     }
 

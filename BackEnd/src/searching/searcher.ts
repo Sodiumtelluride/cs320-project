@@ -11,6 +11,8 @@ export class Searcher{
     private allIngredients : Map<number, string>;
     private allAllergens : Map<number, string>;
     private ingredientsInNodes : Map<DataNode, string[]>;
+    private splitCache : Map<string, Set<string>>;
+    
     private ready : Promise<void>;
 
     private constructor(){
@@ -18,6 +20,7 @@ export class Searcher{
         this.allIngredients = new Map<number, string>();
         this.allAllergens = new Map<number, string>();
         this.ingredientsInNodes = new Map<DataNode, string[]>();
+        this.splitCache = new Map<string, Set<string>>();
         this.ready = this.getData();
     }
 
@@ -107,7 +110,7 @@ export class Searcher{
     }
 
     private checkForRequiredTags(filter : string[], mealId : number) : boolean {
-        
+        if(filter.length === 0) return true;
         const filterSet = new Set<string>(filter);
 
         const mealNode = this.allMeals.get(mealId);
@@ -123,6 +126,7 @@ export class Searcher{
     }
 
     private isFreeOfFilteredAllergens(filter : string[], mealId : number) : boolean{
+        if(filter.length === 0) return true;
         const mealNode = this.allMeals.get(mealId);
         if(mealNode === undefined) return false;
         const allergensNode = mealNode.data.get("allergens")!;
@@ -265,15 +269,26 @@ export class Searcher{
         return returnVal;
     }
 
+    
     private wordSimilarity(userSearch : string, mealName : string, isMealName = false) : number {
+        
         const item1 = userSearch.toLowerCase();
         const item2 = mealName.toLowerCase();
         const minWordLength = Math.min(userSearch.length,3);
         if(isMealName && item1 == item2) return 100000;
 
         let similarity = 0;
-        const words1 = new Set<string>(item1.split(" ").filter(word => word.length >= minWordLength));
-        const words2 = new Set<string>(item2.split(" ").filter(word => word.length >= minWordLength));
+        
+        let words1 = this.splitCache.get(item1);
+        if(!words1) {
+            words1 = new Set<string>(item1.split(" ").filter(word => word.length >= minWordLength));
+            this.splitCache.set(item1,words1)
+        }
+        let words2 = this.splitCache.get(item2);
+        if(!words2) {
+            words2 = new Set<string>(item2.split(" ").filter(word => word.length >= minWordLength));
+            this.splitCache.set(item2,words2)
+        }
         
         for(const word1 of words1){
             if(words2.has(word1)) similarity += 100 * (1 + word1.length /10);
@@ -288,11 +303,21 @@ export class Searcher{
     }
     
 }
-
-function compareSpelling(word1 : string, word2 : string) : number{
+const storedSimilarity = new Map<string, Map<string, number>>();
+let tempMap : Map<string, number>;
+function compareSpelling(word1 : string, word2 : string) : number {
+    
 
     if(Math.abs(word1.length - word2.length) > 3) return 0;
-    if(Math.abs(word1.length - word2.length) / word1.length < .5) return 0;
+    if (Math.abs(word1.length - word2.length) * 2 >= word2.length) return 0;
+
+    
+    const storedWord1 = storedSimilarity.get(word1);
+    if (storedWord1 !== undefined) {
+        const storedWord2 = storedWord1.get(word2);
+        if(storedWord2 !== undefined) return storedWord2
+    }
+
     const matrix : number[][] = [];
     for(let i = 0; i < word1.length + 1; i++){
         const row = [] as number[];
@@ -323,7 +348,17 @@ function compareSpelling(word1 : string, word2 : string) : number{
 
     const distance = matrix[word1.length]![word2.length]!;
     const similarity = 1 - (distance)/word2.length;
-    return (similarity > .5)? similarity : 0;
+    const finalSim = (similarity > .5)? similarity : 0;
+
+    if(storedWord1) {
+        storedWord1.set(word2, finalSim);
+    } else {
+        tempMap = new Map<string, number>();
+        tempMap.set(word2, finalSim);
+        storedSimilarity.set(word1, tempMap);
+    }
+    
+    return finalSim;
 }
 
 function queueToArr(queue : MaxPriorityQueue<SearchResult>) : SearchResult[]{
