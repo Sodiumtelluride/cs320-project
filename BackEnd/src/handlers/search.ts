@@ -82,8 +82,8 @@ async function updateForDay(date : string) {
 async function handleSearch(query : string, filter : string[], userID : number, isAdvanced : boolean){
     const rawResult = await (isAdvanced? Searcher.getInstance().advancedSearch(query,filter) : Searcher.getInstance().partialInputSearch(query,filter));
 
-    const slicedResult = rawResult.slice(0,50);
-    if(!isAdvanced) return slicedResult.map(result => ({mealInfo : result, locations : []}));
+    const slicedResult = rawResult;
+    if(!isAdvanced) return slicedResult.map(result => ({mealInfo : result, locations : []})).filter(result => result.mealInfo.score >= 10);
     const finalResult = [] as {mealInfo : SearchResult, locations : string[]}[];
 
     const date = new Date();
@@ -97,5 +97,5 @@ async function handleSearch(query : string, filter : string[], userID : number, 
         finalResult.push({ mealInfo: result, locations });
     }
 
-    return finalResult;
+    return finalResult.filter(result => result.mealInfo.score >= 10);;
 }

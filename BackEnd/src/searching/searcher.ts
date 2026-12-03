@@ -289,12 +289,18 @@ export class Searcher{
             words2 = new Set<string>(item2.split(" ").filter(word => word.length >= minWordLength));
             this.splitCache.set(item2,words2)
         }
-        
+        let toAdd : number;
+        let wordsMatched = 0;
         for(const word1 of words1){
-            if(words2.has(word1)) similarity += 100 * (1 + word1.length /10);
+            if(words2.has(word1)) {
+                wordsMatched++;
+                similarity += 100 * (1 + word1.length /10) * (1 + .3 * wordsMatched);
+            }
             else {
                 for(const word2 of words2){
-                    similarity += compareSpelling(word1,word2);
+                    toAdd = compareSpelling(word1,word2);
+                    if(toAdd > 0) wordsMatched++;
+                    similarity += 100 * (1 + word1.length /10) * (1 + .3 * wordsMatched) * toAdd;
                 }
             }
         }
@@ -308,8 +314,8 @@ let tempMap : Map<string, number>;
 function compareSpelling(word1 : string, word2 : string) : number {
     
 
-    if(Math.abs(word1.length - word2.length) > 3) return 0;
-    if (Math.abs(word1.length - word2.length) * 2 >= word2.length) return 0;
+    if(Math.abs(word1.length - word2.length) > 2) return 0;
+    if (Math.abs(word1.length - word2.length) * 3 >= word2.length) return 0;
 
     
     const storedWord1 = storedSimilarity.get(word1);
@@ -348,7 +354,7 @@ function compareSpelling(word1 : string, word2 : string) : number {
 
     const distance = matrix[word1.length]![word2.length]!;
     const similarity = 1 - (distance)/word2.length;
-    const finalSim = (similarity > .5)? similarity : 0;
+    const finalSim = (similarity > .65)? similarity : 0;
 
     if(storedWord1) {
         storedWord1.set(word2, finalSim);
