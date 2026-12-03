@@ -1,10 +1,10 @@
 import {populateMenu} from "./populateMenu.js";
 import { populateHours } from "./populateHours.js";
 
-function getFutureDate(daysAhead: number): string{
+export function getFutureDate(daysAhead: number): string{
     const date = new Date();
     date.setDate(date.getDate() + daysAhead);
-    return date.toLocaleDateString("en_CA", {
+    return date.toLocaleDateString("en-CA", {
         timeZone: "America/New_York"
     });
 }
