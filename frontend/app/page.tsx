@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BestDiningHallCard } from "@/components/menus/best-dining-hall-card";
 import { DiningLandingPage } from "@/menus/landing-page";
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
-  return <DiningLandingPage />;
+  return <DiningLandingPage recommendation={<BestDiningHallCard />} />;
 }

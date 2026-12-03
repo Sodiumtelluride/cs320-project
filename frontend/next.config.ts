@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
     // /api/users/:path* is the profile-edit family (PUT/DELETE allergies and
     // favorite foods); without it those calls 404 against Next's own router.
     const routes = ["/api/auth/:path*", "/api/authenticate", "/api/users", "/api/users/:path*", "/api/menus",
-      "/api/search", "/api/search/partial"].map(source => ({ source, destination: `${backend}${source}` }));
+      "/api/search", "/api/search/partial", "/api/search/best-dining-hall"].map(source => ({ source, destination: `${backend}${source}` }));
     if (nutritionPath) routes.push({ source: "/api/search-nutrition/:id", destination: `${backend}${nutritionPath}` });
     return routes;
   },
