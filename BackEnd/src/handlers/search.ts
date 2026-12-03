@@ -43,8 +43,9 @@ async function handleSearch(query : string, filter : string[], userID : number, 
     const rawResult = await (isAdvanced? Searcher.getInstance().advancedSearch(query,filter) : Searcher.getInstance().partialInputSearch(query,filter));
 
     const slicedResult = rawResult.slice(0,50);
-
+    if(!isAdvanced) return slicedResult.map(result => ({mealInfo : result, locations : []}));
     const finalResult = [] as {mealInfo : SearchResult, locations : string[]}[];
+
 
     const mealIds = slicedResult.map(result => result.id)
 

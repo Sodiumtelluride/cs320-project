@@ -10,12 +10,14 @@ export class Searcher{
     private allMeals : Map<number, DataNode>;
     private allIngredients : Map<number, string>;
     private allAllergens : Map<number, string>;
+    private ingredientsInNodes : Map<DataNode, string[]>;
     private ready : Promise<void>;
 
     private constructor(){
         this.allMeals = new Map<number, DataNode>();
         this.allIngredients = new Map<number, string>();
         this.allAllergens = new Map<number, string>();
+        this.ingredientsInNodes = new Map<DataNode, string[]>();
         this.ready = this.getData();
     }
 
@@ -244,6 +246,7 @@ export class Searcher{
     }
 
     private getIngredientsFromNode(ingredientNode : DataNode) : string[]{
+        if(this.ingredientsInNodes.has(ingredientNode)) return this.ingredientsInNodes.get(ingredientNode)!;
         const arr = [] as {ingredient : string, order : number}[];
 
         for(const key of ingredientNode.data.keys()){
@@ -257,7 +260,9 @@ export class Searcher{
         }
         arr.sort((ingredient1, ingredient2) => ingredient1.order - ingredient2.order);
         const arrLength = arr.length;
-        return arr.map((ingredient) => ingredient.ingredient).slice(0,arr.length/4 + 1);
+        const returnVal = arr.map((ingredient) => ingredient.ingredient).slice(0,arrLength/4 + 1);
+        this.ingredientsInNodes.set(ingredientNode, returnVal);
+        return returnVal;
     }
 
     private wordSimilarity(userSearch : string, mealName : string, isMealName = false) : number {
@@ -287,7 +292,7 @@ export class Searcher{
 function compareSpelling(word1 : string, word2 : string) : number{
 
     if(Math.abs(word1.length - word2.length) > 3) return 0;
-
+    if(Math.abs(word1.length - word2.length) / word1.length < .5) return 0;
     const matrix : number[][] = [];
     for(let i = 0; i < word1.length + 1; i++){
         const row = [] as number[];
