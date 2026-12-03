@@ -246,6 +246,9 @@ export class Searcher{
             if(inputName.charAt(i) === mealName.charAt(i))
             points += 10000
         }
+        for(const subWord of inputName.split(" ").slice(1)){
+            if(mealName.includes(subWord)) points += subWord.length * 9500;
+        }
         return points;
     }
 
