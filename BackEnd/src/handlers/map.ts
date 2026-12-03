@@ -74,7 +74,7 @@ const hallHours = [
     [8, 14],     // Newman Café
 
     // Rest
-    [11, 9], // Bluewall
+    [11, 21], // Bluewall
 ];
 
 // Get straight-line distance between points
