@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AuthProvider } from "@/components/auth/auth-provider";
+import { authAdapter } from "@/lib/auth";
 import Home from "@/app/page";
 import MenusRoute from "@/app/menus/page";
 import { DiningCategoryPage } from "@/menus/category-page";
@@ -22,10 +24,12 @@ afterEach(() => {
 });
 
 describe("Campus dining navigation", () => {
-  it("adds two category links without listing individual cafés on Home", () => {
-    render(<Home />);
+  it("adds parent category links without listing individual cafés or Blue Wall on Home", () => {
+    render(<AuthProvider adapter={{ ...authAdapter, getUser: async () => null }}><Home /></AuthProvider>);
     expect(screen.getByRole("link", { name: "Browse Grab ’n Go locations" }).getAttribute("href")).toBe("/menus?category=grab-n-go");
     expect(screen.getByRole("link", { name: "Browse Around Campus locations" }).getAttribute("href")).toBe("/menus?category=around-campus");
+    expect(screen.getByRole("link", { name: "Browse Campus Center locations" }).getAttribute("href")).toBe("/menus?category=campus-center");
+    expect(screen.queryByRole("link", { name: "Browse Blue Wall locations" })).toBeNull();
     expect(screen.queryByRole("link", { name: "View Whitmore Café menu" })).toBeNull();
     expect(screen.getAllByRole("link", { name: /^View .+ menu$/ })).toHaveLength(4);
   });

@@ -7,9 +7,11 @@
     "dev": "tsx watch src/app.ts",
     "build": "tsc --build",
     "start": "node ./dist/app.js",
+    "start:local": "node --env-file=.env.test ./dist/app.js",
+    "populate:daily": "tsx src/db/dailyPopulation.ts",
     "test": "vitest",
     "test:run": "vitest run",
-    "setup:test-db": "supabase start && node scripts/setupTestDB.mjs"
+    "setup:test-db": "supabase start && supabase migration up --local"
   },
   "keywords": [],
   "author": "",
@@ -17,10 +19,10 @@
   "type": "module",
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/express-session": "^1.19.0",
     "@types/node": "^26.6.5",
-    "@types/cors": "^2.8.19",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "supabase": "^2.120.0",
@@ -30,6 +32,7 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@datastructures-js/priority-queue": "^6.4.0",
     "@supabase/supabase-js": "^2.117.2",
     "bcrypt": "^5.1.1",
     "cors": "^2.8.6",
@@ -38,7 +41,8 @@
     "express-session": "^1.19.0",
     "geolib": "^4.0.2",
     "node-html-parser": "^9.0.5",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "skip": "^0.0.13"
   },
   "allowScripts": {
     "bcrypt@5.1.1": true,
