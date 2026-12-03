@@ -61,6 +61,8 @@ function nutrient(value: unknown): Nutrient | null {
   };
 }
 
+const nutrientFields = ["totalFat", "saturatedFat", "transFat", "cholesterol", "sodium", "totalCarbohydrate", "dietaryFiber", "totalSugars", "addedSugars", "protein"] as const;
+
 function nutrition(value: unknown): NutritionFacts | null {
   if (value == null) return null;
   const data = object(value);
@@ -69,9 +71,19 @@ function nutrition(value: unknown): NutritionFacts | null {
     calories: data.calories == null ? null : nonnegative(data.calories),
     caloriesFromFat: data.caloriesFromFat == null ? null : nonnegative(data.caloriesFromFat),
   };
-  const fields = ["totalFat", "saturatedFat", "transFat", "cholesterol", "sodium", "totalCarbohydrate", "dietaryFiber", "totalSugars", "addedSugars", "protein"] as const;
-  for (const key of fields) result[key] = nutrient(data[key]);
+  for (const key of nutrientFields) result[key] = nutrient(data[key]);
   return result;
+}
+
+// A standalone lookup can return the menu's nutrition object directly or under "nutrition".
+export function parseItemNutrition(value: unknown): NutritionFacts | null {
+  if (value === null) return null;
+  const payload = object(value);
+  const facts = "nutrition" in payload ? payload.nutrition : payload;
+  if (facts === null) return null;
+  const data = object(facts);
+  if (!["servingSize", "calories", "caloriesFromFat", ...nutrientFields].some(key => key in data)) invalid();
+  return nutrition(data);
 }
 
 export function parseMenuResponse(value: unknown): MenuResponse {
