@@ -1,79 +1,81 @@
 import type { Request, Response } from "express";
 import { getDistance } from 'geolib';
 
-/*
-    Idea is to have frontend use Leaflet for the map design, or whatever other library you want
-    https://leafletjs.com/
-    This one has a nice little CSS popup you can customize.
-    What I'm doing here is sending you data to fill it out
-
-    Uses library Geolib for distance calculations
-    https://www.npmjs.com/package/geolib
-    Frontend can use W3C Geolocation API to get the user's current location and pass the longitutude and latitude to me 
-
-    Can get user's position (on frontend) via
-    navigator.geolocation.getCurrentPosition
-
-    These should end up in the database at some point
-    List of geocoords corresponding to dining hall name:
-        MORRILL LIFE AND EARTH CAFÉ: 42.385882404679485, -72.52637552637368
-
-        HERTER CAFÉ: 42.38747140261442, -72.52715660614095
-
-        COURTSIDE CAFÉ: 42.3888823845504, -72.53167704012627
-
-        PROCRASTINATION STATION: 42.38982420489098, -72.52824879961629
-
-        QUAD CAFÉ: 42.39399493034662, -72.52862156254963
-
-        WORCESTER MARKET - PERMANANTLY CLOSED :pensive_emoji:
-
-        HAMPDEN MARKET - ×
-
-        FRANKLIN MARKET - ×
-
-        SOUTHWEST CAFÉ & SOUTHWEST DELIVERY EXPRESS
-
-        PITA AT WORCESTER DC
-
-        WORCESTER DC: 42.39359520483907, -72.52429636540208
-
-        HAMPSHIRE DC: 42.38385258250406, -72.53052322175817
-
-        BERKSHIRE DC: 42.381917508362285, -72.5299664858773
-
-        FRANKLIN DC: 42.38946133095276, -72.52264346008035
-
-        HAMPTEN DC: 42.382903326101726, -72.52972028156998
-
-        BLUE WALL & PEOPLE’S ORGANIC COFFE: 42.391543947239924, -72.52669343118993
-
-        HARVEST & UPUB
-
-        UNIVERSITY CLUB & RESTURAUNT
-
-        ISB CAFÉ
-*/
-
-
 type geoCoord = {
     latitude: number,
     longitude: number
 }
 
-// These should end up in the database at some point
 // List of geocoords corresponding to dining hall name:
-// Names also need to be changed to fit the database
 const hallLocations: Record<string, geoCoord> = {
-  "MORRILL LIFE AND EARTH CAFÉ": {latitude: 42.385882404679485, longitude: -72.52637552637368},
-  "HERTER CAFÉ": {latitude: 42.38747140261442, longitude: -72.52715660614095},
-  "worcester": {latitude: 42.39359520483907, longitude: -72.52429636540208},
-  "hampshire": {latitude: 42.38385258250406, longitude: -72.53052322175817},
-  "berkshire": {latitude: 42.381917508362285, longitude: -72.5299664858773},
-  "franklin": {latitude: 42.38946133095276, longitude: -72.52264346008035},
-  "hampton": {latitude: 42.382903326101726, longitude: -72.52972028156998},
-  "BLUE WALL & PEOPLE’S ORGANIC COFFE": {latitude: 42.391543947239924, longitude: -72.52669343118993}
+    // Residential Dining
+    "worcester": {latitude: 42.39359520483907, longitude: -72.52429636540208},
+    "franklin": {latitude: 42.38946133095276, longitude: -72.52264346008035},
+    "hampshire": {latitude: 42.38385258250406, longitude: -72.53052322175817},
+    "berkshire": {latitude: 42.381917508362285, longitude: -72.5299664858773},
+
+    // Campus Center
+    "UMass Store": {latitude: 42.39173717118975, longitude: -72.52741078544112},
+    "Harvest Market": {latitude: 42.39210207595478, longitude: -72.52696243267937},
+    "People's Organic Coffee": {latitude: 42.391793814041975, longitude: -72.52703367869468},
+
+    
+    // Around Campus
+    "Margo Tea": {latitude: 42.38981208068389, longitude: -72.5282518148883},
+    "The Commonwealth Restaurant": {latitude: 42.393295880738165, longitude: -72.52550681488835},
+    "Courtside Café": {latitude: 42.38887455744738, longitude: -72.53170068974003},
+    "Hampshire Café": {latitude: 42.38384194638489, longitude: -72.53052168544146},
+    "ISB Café": {latitude: 42.39257298549566, longitude: -72.52496164433603},
+    "MORRILL LIFE AND EARTH CAFÉ": {latitude: 42.38986503321314, longitude: -72.52434605905167},
+    "Peet’s Coffee & Tea": {latitude: 42.391250771189775, longitude: -72.52603986209213},
+    "Post & Bean Café": {latitude: 42.388130836270335, longitude: -72.52364360323203},
+    "Procrastination Station": {latitude: 42.38980910916414, longitude: -72.52826053206759},
+    "Roots Café": {latitude: 42.388207368881716, longitude: -72.53054398603516},
+    "Snack Overflow": {latitude: 42.395369232864866, longitude: -72.53044436090401},
+    "Whitmore Café": {latitude: 42.38585930891549, longitude: -72.52639276090419},
+    "Worcester Café": {latitude: 42.39329704323235, longitude: -72.52550655609356},
+    "The Hub": {latitude: 42.38729723337573, longitude: -72.51327983206828},
+    "Terrace": {latitude: 42.3836478546942, longitude: -72.52635608128175},
+    "Newman Café": {latitude: 42.38765615767819, longitude: -72.52193547624822},
+
+    // Rest
+    // "HERTER CAFÉ": {latitude: 42.38747140261442, longitude: -72.52715660614095}, temporarily closed
+    // "hampton": {latitude: 42.382903326101726, longitude: -72.52972028156998}, permanantly closed
+    "BLUE WALL & PEOPLE’S ORGANIC COFFE": {latitude: 42.391543947239924, longitude: -72.52669343118993}
 };
+
+const hallHours = [
+    [7, 24],     // worcester
+    [7, 21],     // franklin
+    [7, 21],     // hampshire
+    [11, 24],    // berkshire
+
+    // Campus Center
+    [9, 18],     // UMass Store
+    [8, 21],     // Harvest Market
+    [7, 16],     // People's Organic Coffee
+
+    // Around Campus
+    [11, 17],    // Margo Tea
+    [11, 21],    // The Commonwealth Restaurant
+    [8, 21],     // Courtside Café
+    [7, 19],     // Hampshire Café
+    [7, 14.5],   // ISB Café
+    [8, 14],     // MORRILL LIFE AND EARTH CAFÉ
+    [7, 15],     // Peet’s Coffee & Tea
+    [9, 17],     // Post & Bean Café
+    [8, 20],     // Procrastination Station
+    [7, 21],     // Roots Café
+    [9, 15],     // Snack Overflow
+    [8, 16],     // Whitmore Café
+    [8, 16],     // Worcester Café
+    [9, 14],     // The Hub
+    [7, 22],     // Terrace
+    [8, 14],     // Newman Café
+
+    // Rest
+    [11, 21], // Bluewall
+];
 
 // Get straight-line distance between points
 export function calculateDistance(pointA: geoCoord, pointB: geoCoord) {
@@ -92,7 +94,7 @@ export function isOpen(hours: number[]) {
     if(hours[0] < 0 || hours[1] < 0)
         throw new Error("Invalid hours given");
 
-    if(hours[0] >= 24 || hours[1] >= 24)
+    if(hours[0] > 24 || hours[1] > 24)
         throw new Error("Invalid hours given");
 
     // Make sure we don't close before we open
@@ -108,7 +110,7 @@ export function isOpen(hours: number[]) {
 }
 
 // Return data to display in map pin
-export function getLocationData(name: string, calcDistance: boolean, userLocation?: geoCoord) {
+export function getLocationData(name: string, calcDistance: boolean, id: number, userLocation?: geoCoord) {
     // Get geoCoords of DC
     const coords = hallLocations[name];
     if(!coords) {
@@ -123,8 +125,12 @@ export function getLocationData(name: string, calcDistance: boolean, userLocatio
     }
 
     // Check if open, get open hours
-    // I need to ask you guys to add Geo-coords and operation hours to the database :praying_emoji:
-    const hours = [ 7, 20 ]; // These are temporary values do not use this in final demonstartion
+    const hours = hallHours[id];
+
+    // Make sure hours exist before continuing | Should never happen, but god bless TS
+    if(!hours) {
+        throw new Error("Hours unavailible for DC: " + name)
+    }
 
     // Calculate open status
     const openStatus = isOpen(hours);
@@ -167,9 +173,11 @@ export async function getAllLocationData(request: Request<{ userLocation: geoCoo
     }
 
     // Get data for all halls
+    let count = 0;
     const data = [];
     for (const [name, coords] of Object.entries(hallLocations)) {
-        data.push(getLocationData(name, calcDistance, request.body.userLocation));
+        data.push(getLocationData(name, calcDistance, count, request.body.userLocation));
+        count++;
     }
 
     // Construct json response

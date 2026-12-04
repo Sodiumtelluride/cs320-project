@@ -61,7 +61,7 @@ describe("getLocationData", () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 0, 1, 12));
 
-        expect(getLocationData("HERTER CAFÉ", true).distance).toBeUndefined();
+        expect(getLocationData("worcester", true, 0).distance).toBeUndefined();
     });
 
     // Returns data of the expected json format
@@ -69,11 +69,11 @@ describe("getLocationData", () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 0, 1, 12));
 
-        expect(getLocationData("HERTER CAFÉ", false)).toEqual({
-            name: "HERTER CAFÉ",
-            coords: { latitude: 42.38747140261442, longitude: -72.52715660614095 },
+        expect(getLocationData("worcester", false, 0)).toEqual({
+            name: "worcester",
+            coords: { latitude: 42.39359520483907, longitude: -72.52429636540208 },
             distance: undefined,
-            hours: [7, 20],
+            hours: [7, 24],
             openStatus: true
         });
     });
