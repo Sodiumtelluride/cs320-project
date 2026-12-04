@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FoodSearch } from "@/components/search/food-search";
+import { getSearchResults } from "@/lib/search/catalogue";
 
 const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 const ok = (body: unknown) => Promise.resolve(Response.json(body));
@@ -25,6 +26,41 @@ function filters() {
 }
 
 describe("Catalogue search", () => {
+  it("keeps meal IDs, scores and daily halls without treating partial placeholders as a daily lookup", async () => {
+    const salmon = row(31, "Salmon", 100100000);
+    fetcher.mockImplementationOnce(() => ok([{ mealInfo: salmon, locations: [] }]))
+      .mockImplementationOnce(() => ok([
+        { mealInfo: row(30, "Unscored", null), locations: [] }, // Only flat results used null for the top match.
+        { mealInfo: salmon, locations: ["Worcester", "Franklin"] },
+        { mealInfo: row(32, "Salmon", 22.5), locations: [] },
+        { mealInfo: row(33, "Salmon bowl", 11), locations: [null] },
+      ]));
+    const signal = new AbortController().signal;
+    const [suggestion] = await getSearchResults("/api/search/partial?query=sa", "partial", signal);
+    expect(suggestion.locationsToday).toBeUndefined();
+    const results = await getSearchResults("/api/search?query=salmon", "full", signal);
+    expect(results).toMatchObject([
+      { id: 31, name: "Salmon", score: 100100000, locations: ["Worcester", "Franklin"], locationsToday: ["Worcester", "Franklin"] },
+      { id: 32, name: "Salmon", score: 22.5, locationsToday: [] },
+      { id: 33, name: "Salmon bowl", score: 11, locationsToday: undefined },
+    ]);
+  });
+
+  it("passes the selected mealInfo ID to the existing dialog without displaying new hall names", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "1");
+    fetcher.mockImplementation(url => url.startsWith("/api/search-nutrition/")
+      ? ok({ nutrition: { calories: 210 } })
+      : ok([{ mealInfo: row(31, "Salmon", 42), locations: ["Worcester"] }]));
+    const input = start("sa");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("1 result");
+    fireEvent.click(screen.getByRole("option", { name: "Salmon" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Salmon" }));
+    await dialog.findByText("210");
+    expect(dialog.queryByText(/Worcester/)).toBeNull();
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe("/api/search-nutrition/31");
+  });
+
   it("makes no request for focus, blank text, or changing filters without text", async () => {
     vi.useFakeTimers();
     const input = start("   ");
@@ -49,7 +85,7 @@ describe("Catalogue search", () => {
   });
 
   it("shows the 20 highest scores while typing, counts all positive matches on Enter, and resets on edit", async () => {
-    const dishes = Array.from({ length: 25 }, (_, i) => row(i + 1, "Dish " + i, i));
+    const dishes = Array.from({ length: 25 }, (_, i) => ({ mealInfo: row(i + 1, "Dish " + i, i), locations: [] }));
     fetcher.mockImplementation(url => ok(url.startsWith("/api/search?") ? [...dishes].reverse() : dishes));
     const input = start("sal");
     const suggestions = await screen.findAllByRole("option");
@@ -184,7 +220,7 @@ describe("Catalogue search", () => {
     expect(input.getAttribute("aria-activedescendant")).toBeNull();
   });
 
-  it.each([new Response(null, { status: 503 }), Response.json({ meals: [] }), Response.json([{ id: "oops", mealName: "Invalid" }])])(
+  it.each([new Response(null, { status: 503 }), Response.json({ meals: [] }), Response.json([{ mealInfo: { id: "oops", mealName: "Invalid" }, locations: [] }])])(
     "reports an HTTP or malformed reply as unavailable", async response => {
       fetcher.mockResolvedValue(response);
       start("soup");
