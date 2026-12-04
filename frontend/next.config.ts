@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     const backend = process.env.BACKEND_URL || "http://127.0.0.1:3001";
     // /api/users/:path* is the profile-edit family (PUT/DELETE allergies and
     // favorite foods); without it those calls 404 against Next's own router.
-    const routes = ["/api/auth/:path*", "/api/authenticate", "/api/users", "/api/users/:path*", "/api/menus",
+    const routes = ["/api/auth/:path*", "/api/authenticate", "/api/users", "/api/users/:path*", "/api/menus", "/api/map/:path*",
       "/api/search", "/api/search/partial", "/api/search/best-dining-hall"].map(source => ({ source, destination: `${backend}${source}` }));
     if (nutritionPath) routes.push({ source: "/api/search-nutrition/:id", destination: `${backend}${nutritionPath}` });
     return routes;
