@@ -6,12 +6,27 @@ Both search routes accept `query` and repeated `filter` parameters. The backend 
 - Enter calls `GET /api/search`. Show every positive score in backend order and count the displayed rows. A large finite score works like any other positive score. For compatibility with the older backend, keep the first row if its score is explicitly `null` (the JSON representation of its pinned `Infinity` score). No other null score qualifies.
 - Editing the text switches back to suggestions. Clicking a dish or selecting it with the keyboard and pressing Enter opens its details. Hovering alone does not select a dish.
 
-The backend can add either location field to either route; neither affects which dishes appear:
+## Search responses
 
-- `locations: ["Berkshire", "Worcester"]` lists serving locations under the dish, without making a claim about today. The adapter also accepts `diningHalls` (the existing food lookup helper's list) or `location` (a single hall name).
-- `locationsToday: ["Worcester"]` adds “Listed today at: Worcester”. Send `[]` only if today's lookup succeeded and found no listings; it adds “Not listed today”. Omit the field if the information is unknown; absent, null, or malformed values show no daily status. The frontend never requests today's menus to fill the line.
+Both routes in PR #54 return an array of rows like this:
 
-The same text appears on selection in the dish dialog. See `lib/search/catalogue.ts` for the adapter and run `npm run test:search` for the component tests.
+```json
+{ "mealInfo": { "id": 31, "mealName": "Salmon", "score": 42 }, "locations": ["Worcester"] }
+```
+
+`getSearchResults` in `lib/search/catalogue.ts` converts each row to a `SearchDish`. Use `dish.id` for item lookups, even when two dishes have the same name. The name and score are available as `dish.name` and `dish.score`. The backend applies its own relevance cutoff.
+
+For these rows (`dish.source === "mealInfo"`), `dish.locations` holds the returned hall names. Use `dish.locationsToday` for daily availability:
+
+- Partial search sends an empty placeholder without checking menus. `locationsToday` is `undefined`.
+- Full search returns today's hall names. An empty array means the server returned no names, which can also happen if its lookup failed.
+- Missing or invalid location data leaves `locationsToday` undefined. The dish stays searchable.
+
+These locations are available to components but are not displayed yet. Selecting a dish still uses the existing dialog. The separate menu-item endpoint is not connected here.
+
+The older flat response (`{ id, mealName, score }`) still works. Its optional general locations (`locations`, `diningHalls`, or `location`) and explicit `locationsToday` keep their original labels in the list and dialog. Neither format uses location data to filter out dishes.
+
+Run `npm run test:search` from `frontend/` to exercise both formats.
 
 ## Original prototype (PR #36)
 
