@@ -6,6 +6,7 @@ import authRouter from "./routes/auth.js";
 import usersRouter from "./routes/users.js";
 import menuRouter from "./routes/menus.js";
 import menusRouter from "./routes/menus.js";
+import menuItemRouter from "./routes/menuItem.js";
 import searchRouter from "./routes/search.js";
 import bestDiningHallRouter from "./routes/bestDiningHall.js";
 import mapRouter from "./routes/map.js";
@@ -51,6 +52,12 @@ app.post("/api/authenticate", login);
 /* ---------- Menu, food and search routes ---------- */
 app.use("/api/menu", menuRouter);
 app.use("/api/menus", menusRouter);
+// GET /api/menu-items/:id — the one-item detail behind a menu summary row. Mounted
+// on a second prefix too because frontend/lib/menus/http-menu-data-source.ts asks
+// for /api/foods/:foodId; neither prefix swallows the other, and a request to
+// /api/menus?...?location&date still only matches the "/" route above.
+app.use("/api/menu-items", menuItemRouter);
+app.use("/api/foods", menuItemRouter);
 app.use("/api/search", searchRouter);
 // GET /api/search/best-dining-hall — the commons ranked for the meal it is right now,
 // using the caller's favoriteFoods and allergies. Mounted after the search router so
