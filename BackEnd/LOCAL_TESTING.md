@@ -25,5 +25,9 @@ Once you have setup your .env.test file you should be all set and can run your i
 
 `node --env-file=.env.test ./node_modules/vitest/vitest.mjs run src/tests/users.integration.test.ts`
 
+`node --env-file=.env.test ./node_modules/vitest/vitest.mjs run src/db/tests/populateHours.integration.test.ts`
+
+
+
 
 The only thing you have to be careful for is to make sure that your migration files are up-to-date before running tests

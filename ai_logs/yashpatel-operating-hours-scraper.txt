@@ -1,0 +1,27 @@
+Task Title: Implement Scraper to scrape UMASS Dining Location Operating Hours
+
+## Main Takeaways 
+
+Added `scrapeHoursForDate.ts` to scrape the UMass dining hours page and extract the requested date's hours in the correct format that the handler/population logic requries. Since, I added logic that creates routes to get specific locations operating hours and store them in the db, we added the scraper to actually get the data that the other functions then can use by adding it to the db, and eventually pulled from the db to the frontend to display to the end user.
+
+## Resource Usage
+
+Tool and Model(s) Used: Chat GPT-6.2 Sol Light
+
+Tokens Used and Dollar Equaivalent: Estimated around 400k tokens at around $0.14
+
+## Chat Logs
+
+> User: Looking at the folder, I added a population method, handler/routes for operating hours for a specific location and a way to determine if that location is open or closed. The missing piece of the puzzle is a scraper that scrpaes from the umass dining website hours page, [https://www.umassdining.com/hours](https://www.umassdining.com/hours), and then scrapes and parses it into the correct format that populateHour requires, use this information and context to generate a file in the scraper folder
+
+<details><summary>Codex response</summary>
+
+> I’ll check what `populateHour` expects, then inspect the UMass Dining hours page and build the scraper around both.
+
+> The page publishes a rolling table with one column per date. The scraper now reads the requested column and returns the existing `{ name, postedHours }` shape. I’ll verify it against the downloaded table.
+
+Added [scrapeHoursForDate.ts](C:/Users/yashp/cs320-project/BackEnd/src/scraper/scrapeHoursForDate.ts). The existing `populateHours(date)` import now resolves. The scraper reads the requested date’s column from the [UMass Dining hours page](https://www.umassdining.com/hours) and returns `{ name, postedHours }` records, including `CLOSED` entries. It returns an empty array when the date falls outside the published table.
+
+Verified 37 listings against downloaded page HTML, including weekday and weekend hours, midnight closing, and closures. 
+
+</details>

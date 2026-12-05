@@ -10,6 +10,7 @@ import menuItemRouter from "./routes/menuItem.js";
 import searchRouter from "./routes/search.js";
 import bestDiningHallRouter from "./routes/bestDiningHall.js";
 import mapRouter from "./routes/map.js";
+import hoursRouter from "./routes/locationHours.js";
 import { login } from "./handlers/auth.js";
 
 // The session secret signs the cookie, so it must come from the environment.
@@ -66,6 +67,7 @@ app.use("/api/search/best-dining-hall", bestDiningHallRouter);
 /* ---------- Map Routes ---------- */
 app.use("/api/map", mapRouter);
 
+app.use("/api/locations", hoursRouter)
 // Ensure doesn't run on same port as Front End (Front End runs on 3000)
 const PORT = Number(process.env.PORT) || 3001;
 

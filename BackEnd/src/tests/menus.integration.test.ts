@@ -71,12 +71,14 @@ describe("GET /api/menus for menu api", () =>{
                 {
                     meal_id: mealId,
                     menu_item_id: menuItemIds[0],
-                    station: "Grill"
+                    station: "Grill",
+                    price: "$9.99"
                 },
                 {
                     meal_id: mealId,
                     menu_item_id: menuItemIds[1], 
-                    station: "Pasta"
+                    station: "Pasta",
+                    price: null
                 }
             ]);
         
@@ -135,7 +137,8 @@ describe("GET /api/menus for menu api", () =>{
             id: String(menuItemIds[0]),
             name: "Test Chicken",
             dietaryTags: ["halal", "local"],
-            carbonRating: "B"
+            carbonRating: "B",
+            price: "$9.99"
         });
 
         const pasta = lunch.find((station:any) => station.name === "Pasta");
@@ -146,7 +149,8 @@ describe("GET /api/menus for menu api", () =>{
             id: String(menuItemIds[1]),
             name: "Test Pasta",
             dietaryTags: ["vegetarian"],
-            carbonRating: "C"
+            carbonRating: "C",
+            price: null
         });
         expect(response.body.foods[String(menuItemIds[0])].name).toBe("Test Chicken");
         expect(response.body.foods[String(menuItemIds[1])].name).toBe("Test Pasta");
