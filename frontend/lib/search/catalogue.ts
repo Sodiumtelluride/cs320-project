@@ -12,7 +12,11 @@ export type SearchMode = "partial" | "full";
 export interface SearchDish {
   id: number;
   name: string;
+  score?: number | null;
+  source: "flat" | "mealInfo";
+  // Names supplied by the backend. Only full mealInfo results look up today's halls.
   locations: string[];
+  // Undefined when the route did not supply a daily lookup.
   locationsToday?: string[];
 }
 
@@ -42,30 +46,48 @@ async function getJson(url: string, signal: AbortSignal): Promise<unknown> {
 
 const SUGGESTION_LIMIT = 20;
 
+function parseDish(row: unknown, mode: SearchMode): SearchDish {
+  if (!record(row)) throw new Error("Invalid search result.");
+  const nested = "mealInfo" in row;
+  const meal = nested ? row.mealInfo : row;
+  if (!record(meal) || typeof meal.id !== "number" || !Number.isSafeInteger(meal.id) || meal.id <= 0 ||
+      typeof meal.mealName !== "string" || !meal.mealName.trim()) throw new Error("Invalid search result.");
+
+  const score = meal.score === null || (typeof meal.score === "number" && Number.isFinite(meal.score))
+    ? meal.score : undefined;
+  const dish = { id: meal.id, name: meal.mealName, score };
+  const locations = hallNames(row.locations);
+  if (nested) {
+    // Partial search sends [] without looking up today's menus.
+    return {
+      ...dish, source: "mealInfo",
+      locations: locations ?? [],
+      locationsToday: mode === "full" ? locations : undefined,
+    };
+  }
+  return {
+    ...dish, source: "flat",
+    locations: locations ?? hallNames(row.diningHalls) ?? hallNames([row.location]) ?? [],
+    locationsToday: hallNames(row.locationsToday),
+  };
+}
+
 export async function getSearchResults(url: string, mode: SearchMode, signal: AbortSignal): Promise<SearchDish[]> {
   const rows = await getJson(url, signal);
   if (!Array.isArray(rows)) throw new Error("Invalid search response.");
-  const ranked = rows.map((row: unknown, index) => {
-    if (!record(row) || typeof row.id !== "number" || !Number.isSafeInteger(row.id) || row.id <= 0 ||
-        typeof row.mealName !== "string" || !row.mealName.trim()) throw new Error("Invalid search result.");
-    // Older full searches pinned the first match with +Infinity (null in JSON).
-    // Newer searches send a finite score, which needs no special handling.
-    const legacyTopMatch = mode === "full" && index === 0 && row.score === null;
-    const score = typeof row.score === "number" ? row.score : legacyTopMatch ? Infinity : -Infinity;
-    return { id: row.id, name: row.mealName, score, row };
-  });
-
-  const visible = mode === "partial"
-    ? ranked.sort((a, b) => b.score - a.score).slice(0, SUGGESTION_LIMIT)
-    : ranked.filter(dish => dish.score > 0);
-
-  return visible.map(({ id, name, row }) => {
-    const locations = hallNames(row.locations) ?? hallNames(row.diningHalls) ?? hallNames([row.location]) ?? [];
-    return { id, name, locations, locationsToday: hallNames(row.locationsToday) };
-  });
+  const dishes = rows.map(row => parseDish(row, mode));
+  if (mode === "partial") {
+    return dishes.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity)).slice(0, SUGGESTION_LIMIT);
+  }
+  // Only the old flat handler pinned its first match with +Infinity (null in JSON).
+  return dishes.filter((dish, index) => (dish.score ?? 0) > 0 ||
+    (index === 0 && dish.source === "flat" && dish.score === null));
 }
 
-export function locationLine({ locations, locationsToday }: SearchDish): string {
+export function locationLine(dish: SearchDish): string {
+  // Keep the existing labels for flat responses. The new daily data is for the location UI.
+  if (dish.source === "mealInfo") return "";
+  const { locations, locationsToday } = dish;
   const parts: string[] = [];
   if (locations.length) parts.push("Locations: " + locations.join(", "));
   if (locationsToday !== undefined) {
