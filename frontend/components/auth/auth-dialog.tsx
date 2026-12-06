@@ -67,7 +67,7 @@ function AuthForm({ mode }: { mode: AuthMode }) {
       if (!isActive()) return;
       form.reset();
       auth.closeAuth();
-      router.push("/profile");
+      if (signup) router.push("/profile");
     } catch (cause) {
       if (isActive()) {
         setError(cause instanceof Error ? cause.message : "Something went wrong. Please try again.");

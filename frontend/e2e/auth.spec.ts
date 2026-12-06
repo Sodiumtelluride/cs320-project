@@ -85,7 +85,7 @@ test("switching login and signup resets the form and Escape restores focus", asy
 });
 
 
-test("verified login opens profile, logout clears state, and reload restores session", async ({ page }) => {
+test("verified login preserves the current URL, logout clears state, and reload restores session", async ({ page }) => {
   let signedIn = false;
   await page.route("**/api/auth/me", route => route.fulfill({ json: signedIn ? [{ id: "user-id", email: "student@umass.edu", favoriteFoods: [], allergies: [] }] : [] }));
   await page.route("**/api/auth/logout", route => { signedIn = false; return route.fulfill({ json: [] }); });
@@ -95,21 +95,23 @@ test("verified login opens profile, logout clears state, and reload restores ses
     expect(route.request().postDataJSON()).toEqual({ username: "student@umass.edu", password: "Test-password-123" });
     await route.fulfill({ json: { success: true } });
   });
-  await page.goto("/");
-  async function login() {
+  await page.goto("/about?from=home");
+  async function login(expectedUrl: string) {
     await page.getByRole("button", { name: "Log in", exact: true }).first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Email", { exact: true }).fill("student@umass.edu");
     await dialog.getByLabel("Password", { exact: true }).fill("Test-password-123");
     await dialog.getByRole("button", { name: "Log in", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page).toHaveURL("/profile");
-    await expect(page.getByText("student@umass.edu", { exact: true })).toBeVisible();
+    await expect(page.getByText("Signed in", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(expectedUrl);
+
   }
-  await login();
+  await login("/about?from=home");
+  await page.getByRole("navigation").getByRole("link", { name: "Profile", exact: true }).click();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page.getByRole("heading", { name: /browsing as a guest/ })).toBeVisible();
-  await login();
+  await login("/profile");
   await page.reload();
   await expect(page.getByText("student@umass.edu", { exact: true })).toBeVisible();
 });

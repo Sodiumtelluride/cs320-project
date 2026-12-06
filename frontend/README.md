@@ -42,7 +42,7 @@ The same 15 scenarios — ten menu, five authentication — run in Chromium at d
 - Guest navigation, dining hall/meal/date selection, and URL persistence.
 - Food nutrition/allergen details, missing information, keyboard dismissal, and focus restoration.
 - Empty menus, unavailable dining halls, and retrying failed menu/detail requests.
-- Login and signup validation and guest mode, plus a verified login that opens Profile, a logout that clears it, and a reload that restores the session.
+- Login and signup validation and guest mode, plus a verified login that keeps the current page, a logout that clears it, and a reload that restores the session.
 - Menu-page overflow and food-dialog viewport fit.
 
 Tests pin menu dates and use local sample data. The two failure/retry scenarios intercept one API request with a 503, then allow the retry to reach the actual sample endpoint. Authentication scenarios stub the account endpoints (`/api/authenticate`, `/api/auth/me`, `/api/auth/logout`, and `POST /api/users` with a 409 taken email), so they check how the interface reacts to each response and do not prove a live login; `BackEnd/src/tests/users.integration.test.ts` covers the live-database side. A mobile viewport is not a physical-device or Safari test.
