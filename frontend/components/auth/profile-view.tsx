@@ -6,6 +6,7 @@ import { Heart, Plus, ShieldAlert, UserRound, X } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ALLERGENS } from "@/lib/search/catalogue";
 import { Input } from "@/components/ui/input";
 
 type EditableListProps = {
@@ -13,11 +14,12 @@ type EditableListProps = {
   description: string;
   placeholder: string;
   emptyLabel: string;
+  options?: readonly string[];
   items: { key: string; label: string; pending?: boolean; remove(): Promise<void> }[];
   onAdd(value: string): Promise<void>;
 };
 
-function EditableList({ title, description, placeholder, emptyLabel, items, onAdd }: EditableListProps) {
+function EditableList({ title, description, placeholder, emptyLabel, options, items, onAdd }: EditableListProps) {
   const [value, setValue] = useState("");
   const [pending, setPending] = useState(false);
   const [listError, setListError] = useState("");
@@ -67,14 +69,26 @@ function EditableList({ title, description, placeholder, emptyLabel, items, onAd
       )}
       {listError && <p role="alert" className="text-sm text-primary">{listError}</p>}
       <div className="flex flex-wrap gap-2">
-        <Input
+        {options ? (
+          <select aria-label={`Add to ${title.toLowerCase()}`} value={value} disabled={pending}
+            onChange={event => setValue(event.target.value)}
+            className="h-9 w-full max-w-xs rounded-md border border-input bg-background px-3 text-sm">
+            <option value="">{placeholder}</option>
+            {options.map(option => (
+              <option key={option} value={option}
+                disabled={items.some(item => item.label.trim().toLowerCase() === option.toLowerCase())}>
+                {option}
+              </option>
+            ))}
+          </select>
+        ) : <Input
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder={placeholder}
           aria-label={`Add to ${title.toLowerCase()}`}
           disabled={pending}
           className="max-w-xs"
-        />
+        />}
         <Button type="submit" variant="outline" disabled={pending || !value.trim()}>
           <Plus className="size-4" aria-hidden="true" />
           Add
@@ -142,8 +156,9 @@ export function ProfileView() {
           {user ? (
             <EditableList
               title="Allergies"
-              description="Add anything you need to avoid. Tap an item to remove it."
-              placeholder="e.g. Peanuts"
+              description="Choose an allergy, then select Add."
+              placeholder="Select an allergy"
+              options={ALLERGENS}
               emptyLabel="No allergies saved yet."
               items={(user.allergies ?? []).map(allergy => ({ key: allergy, label: allergy, remove: () => removeAllergy(allergy) }))}
               onAdd={addAllergy}
