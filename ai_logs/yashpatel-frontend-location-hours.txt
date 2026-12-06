@@ -8,7 +8,7 @@ Since, we created two backend endpoints that were not connected yet to the front
 
 Tool and Model(s) Used: Codex with GPT-6.2 Sol
 
-Tokens Used and Dollar Equivalent: 4,853,071 tokens at the recorded usage checkpoint discussed below, equivalent to approximately $0.80 USD at GPT-6.2 Sol Standard API rates.
+Tokens Used and Dollar Equivalent: around 4.8M tokens at around $0.80
 
 ## Chat Logs
 
