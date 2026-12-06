@@ -6,6 +6,8 @@ Both search routes accept `query` and repeated `filter` parameters. The backend 
 - Enter calls `GET /api/search`. Show every positive score in backend order and count the displayed rows. A large finite score works like any other positive score. For compatibility with the older backend, keep the first row if its score is explicitly `null` (the JSON representation of its pinned `Infinity` score). No other null score qualifies.
 - Editing the text switches back to suggestions. Clicking a dish or selecting it with the keyboard and pressing Enter opens its details. Hovering alone does not select a dish.
 
+Saved profile allergies preselect matching search filters for both suggestions and full search. Changing filters in the search dialog affects only the current search session. The dialog lists any older profile entries the backend cannot match to a supported allergen.
+
 ## Search responses
 
 Both routes in PR #54 return an array of rows like this:

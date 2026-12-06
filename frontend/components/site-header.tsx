@@ -29,7 +29,7 @@ export function SiteHeader() {
           <span className="whitespace-nowrap text-sm font-bold tracking-tight sm:text-xl">UMass <span className="text-primary">Dining</span></span>
         </Link>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-1 md:px-4">
-          <FoodSearch />
+          <FoodSearch key={user?.id ?? user?.email ?? "guest"} savedAllergies={user?.allergies} accountLoading={loading} />
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-1 sm:gap-2 md:col-start-3">
           {user ? <span className="text-xs text-muted-foreground sm:text-sm">Signed in</span> : <>

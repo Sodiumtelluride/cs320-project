@@ -117,3 +117,40 @@ test("verified login preserves the current URL, logout clears state, and reload 
 });
 
 
+test("profile allergy choices apply to suggestions and full search", async ({ page }) => {
+  let allergies = ["milk", "Kiwi"];
+  await page.route("**/api/auth/me", route => route.fulfill({
+    json: [{ id: "user-id", email: "student@umass.edu", favoriteFoods: [], allergies }],
+  }));
+  await page.route("**/api/users/user-id/allergies", route => {
+    const body = route.request().postDataJSON();
+    allergies = route.request().method() === "PUT" ? body.allergies : allergies.filter(a => a !== body.allergy);
+    return route.fulfill({ json: {} });
+  });
+  await page.route("**/api/search**", route => route.fulfill({ json: [] }));
+  await page.goto("/profile");
+  const dropdown = page.getByRole("combobox", { name: "Add to allergies" });
+  await expect(dropdown.locator('option[value="Milk"]')).toBeDisabled();
+  await dropdown.selectOption("Fish");
+  await dropdown.locator("xpath=ancestor::form").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove Fish" })).toBeVisible();
+  await expect(dropdown).toBeEnabled();
+  await page.reload();
+
+  const search = page.getByRole("combobox", { name: "Search food items" });
+  const partial = page.waitForRequest(req => new URL(req.url()).pathname === "/api/search/partial");
+  await search.fill("rice");
+  expect(new URL((await partial).url()).searchParams.getAll("filter").sort()).toEqual(["Fish", "Milk"]);
+  const full = page.waitForRequest(req => new URL(req.url()).pathname === "/api/search");
+  await search.press("Enter");
+  expect(new URL((await full).url()).searchParams.getAll("filter").sort()).toEqual(["Fish", "Milk"]);
+  await page.getByRole("button", { name: /Search filters/ }).click();
+  const panel = page.getByRole("dialog", { name: "Search filters" });
+  await expect(panel.getByRole("checkbox", { name: "Fish", exact: true })).toBeChecked();
+  await expect(panel.getByText(/without a matching search filter: Kiwi/)).toBeVisible();
+  await panel.getByRole("button", { name: "Clear filters" }).click();
+  await panel.getByRole("button", { name: "Done" }).click();
+  expect(allergies).toEqual(["milk", "Kiwi", "Fish"]);
+  await page.getByRole("button", { name: "Remove Fish" }).click();
+  await expect(dropdown.locator('option[value="Fish"]')).toBeEnabled();
+});
