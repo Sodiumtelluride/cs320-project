@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getCampusDate } from "@/lib/menus/date";
 
-function formatTime(value: unknown): string | null {
+export function formatTime(value: unknown): string | null {
   if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)) return null;
   const [hour, minute] = value.split(":");
   const hours = Number(hour);

@@ -8,8 +8,6 @@ export interface MapLocation {
   coords: Coordinates;
   menuId?: string;
   distance?: number;
-  hours?: [number, number];
-  openStatus?: boolean;
 }
 
 const knownLocations = [...DEMO_DINING_HALLS, ...CAMPUS_LOCATIONS];
@@ -51,8 +49,7 @@ export function parseLocations(value: unknown): MapLocation[] {
       || location.id === aliases[item.name as string]);
 
     return {
-      id, name: known?.name ?? item.name, coords: item.coords, hours: readHours(item.hours), 
-      openStatus: typeof item.openstatus === "boolean" ? item.openstatus : undefined,
+      id, name: known?.name ?? item.name, coords: item.coords, 
       ...(known ? { menuId: known.id } : {}),
       ...(typeof item.distance === "number" && Number.isFinite(item.distance) && item.distance >= 0
         ? { distance: item.distance } : {}),
