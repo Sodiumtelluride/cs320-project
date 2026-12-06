@@ -97,10 +97,18 @@ function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, init
       meal: initialMeal,
     };
   });
+function getAvailableMeals(hall: DiningHall, date: string){
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  const showBrunch = (day === 0 || day === 6) && (hall.id === "hampshire" || hall.id === "franklin");
+  return MEALS.filter((meal) => !hall.meals || hall.meals.includes(meal.id))
+              .filter((meal) => !showBrunch || meal.id !== "breakfast")
+              .map((meal) => showBrunch && meal.id === "lunch" ? { ...meal, label: "Brunch" } : meal);
+}
+
   const hall = diningHalls.find((entry) => entry.id === selection.diningHallId) ?? diningHalls[0];
   const todayOnly = hall.menuDateMode === "today-only";
   const lastDate = todayOnly ? today : getLastMenuDate(today);
-  const availableMeals = MEALS.filter((meal) => !hall.meals || hall.meals.includes(meal.id));
+  const availableMeals = getAvailableMeals(hall, selection.date);
   const meal = availableMeals.find((entry) => entry.id === selection.meal)?.id ?? availableMeals.find((entry) => entry.id === "lunch")?.id ?? availableMeals[0]?.id ?? "lunch";
   const query: MenuQuery = { diningHallId: hall.id, date: resolveMenuDate(selection.date, today, lastDate), meal };
 
