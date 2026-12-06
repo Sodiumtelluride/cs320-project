@@ -10,12 +10,17 @@ export class Searcher{
     private allMeals : Map<number, DataNode>;
     private allIngredients : Map<number, string>;
     private allAllergens : Map<number, string>;
+    private ingredientsInNodes : Map<DataNode, string[]>;
+    private splitCache : Map<string, Set<string>>;
+    
     private ready : Promise<void>;
 
     private constructor(){
         this.allMeals = new Map<number, DataNode>();
         this.allIngredients = new Map<number, string>();
         this.allAllergens = new Map<number, string>();
+        this.ingredientsInNodes = new Map<DataNode, string[]>();
+        this.splitCache = new Map<string, Set<string>>();
         this.ready = this.getData();
     }
 
@@ -34,7 +39,7 @@ export class Searcher{
     private async getData(){
         //const {data : mealData, error : mealError} = await supabase.from("menu_items").select("name, calories, clean_diet").limit(100000);
         const promise1 = await supabase.from("menu_items").select("id, name, clean_diet").limit(100000);
-        const promise2 = await supabase.from("menu_item_ingredients").select("menu_item_id, ingredient_id").limit(100000);
+        const promise2 = await supabase.from("menu_item_ingredients").select("menu_item_id, ingredient_id, order").limit(100000);
         const promise3 = await supabase.from("ingredients").select("id, name").limit(100000);
         const promise4 = await supabase.from("menu_item_allergens").select("menu_item_id, allergen_id").limit(100000);
         const promise5 = await supabase.from("allergens").select("id, name").limit(50);
@@ -86,8 +91,10 @@ export class Searcher{
             if(mealNode === undefined) continue;
             const ingredientsNode = mealNode.data.get("ingredients");
             if(ingredientsNode === undefined || typeof(ingredientsNode) === "string") continue;
-
-            ingredientsNode!.data.set((ingredientsNode!.data.size).toString(),ingredient);
+            const ingredientNode = new DataNode();
+            ingredientNode.data.set("ingredient", ingredient);
+            ingredientNode.data.set("orderValue", row.order)
+            ingredientsNode!.data.set((ingredientsNode!.data.size).toString(),ingredientNode);
         }
 
         for(const row of allergenMapData){
@@ -103,7 +110,7 @@ export class Searcher{
     }
 
     private checkForRequiredTags(filter : string[], mealId : number) : boolean {
-        
+        if(filter.length === 0) return true;
         const filterSet = new Set<string>(filter);
 
         const mealNode = this.allMeals.get(mealId);
@@ -119,6 +126,7 @@ export class Searcher{
     }
 
     private isFreeOfFilteredAllergens(filter : string[], mealId : number) : boolean{
+        if(filter.length === 0) return true;
         const mealNode = this.allMeals.get(mealId);
         if(mealNode === undefined) return false;
         const allergensNode = mealNode.data.get("allergens")!;
@@ -142,7 +150,7 @@ export class Searcher{
         for(const result of basicOrder){
             if(bestMeal === undefined){
                 bestMeal = result;
-                bestMeal.score = Infinity;
+                bestMeal.score += 100000000;
                 priorityQueue.push(bestMeal)
             } else {
                 result.score += this.mealSimilarity(bestMeal.id,result.id)/10;
@@ -211,10 +219,18 @@ export class Searcher{
         if(typeof(ingredientNode1) === "string" || typeof(ingredientNode2) === "string") return 0;
         const ingredients1 = this.getIngredientsFromNode(ingredientNode1);
         const ingredients2 = this.getIngredientsFromNode(ingredientNode2);
-
+        let i = ingredients1.length + 1;
+        let j = 0;
+        let weight1 = 0;
+        let weight2 = 0;
         for(const ingredient1 of ingredients1){
+            i--;
+            weight1 = i/ingredients1.length;
+            j = ingredients2.length + 1;
             for(const ingredient2 of ingredients2){
-                similarity += this.wordSimilarity(ingredient1, ingredient2, false) /(ingredients1.length * ingredients2.length);
+                j--;
+                weight2 = j/ingredients2.length;
+                similarity += this.wordSimilarity(ingredient1, ingredient2, false) /(ingredients1.length * ingredients2.length) * (weight1 * weight2);
             }
         }
 
@@ -230,36 +246,64 @@ export class Searcher{
             if(inputName.charAt(i) === mealName.charAt(i))
             points += 10000
         }
+        for(const subWord of inputName.split(" ").slice(1)){
+            if(mealName.includes(subWord)) points += subWord.length * 9500;
+        }
         return points;
     }
 
     private getIngredientsFromNode(ingredientNode : DataNode) : string[]{
-        const arr = [] as string[];
+        if(this.ingredientsInNodes.has(ingredientNode)) return this.ingredientsInNodes.get(ingredientNode)!;
+        const arr = [] as {ingredient : string, order : number}[];
 
         for(const key of ingredientNode.data.keys()){
-            const val = ingredientNode.data.get(key);
-            if(typeof(val) !== "string") continue;
-            arr[Number(key)] = val;
+            const node = ingredientNode.data.get(key)!;
+            if(typeof(node) === "string") continue;
+            const ingredient = node.data.get("ingredient")!;
+            if(typeof(ingredient) !== "string") continue;
+            const order = node.data.get("orderValue")!;
+            if(typeof(order) !== "number") continue;
+            arr.push({ingredient : ingredient, order : order});
         }
-
-        return arr;
+        arr.sort((ingredient1, ingredient2) => ingredient1.order - ingredient2.order);
+        const arrLength = arr.length;
+        const returnVal = arr.map((ingredient) => ingredient.ingredient).slice(0,arrLength/4 + 1);
+        this.ingredientsInNodes.set(ingredientNode, returnVal);
+        return returnVal;
     }
 
+    
     private wordSimilarity(userSearch : string, mealName : string, isMealName = false) : number {
+        
         const item1 = userSearch.toLowerCase();
         const item2 = mealName.toLowerCase();
         const minWordLength = Math.min(userSearch.length,3);
         if(isMealName && item1 == item2) return 100000;
 
         let similarity = 0;
-        const words1 = new Set<string>(item1.split(" ").filter(word => word.length >= minWordLength));
-        const words2 = new Set<string>(item2.split(" ").filter(word => word.length >= minWordLength));
         
+        let words1 = this.splitCache.get(item1);
+        if(!words1) {
+            words1 = new Set<string>(item1.split(" ").filter(word => word.length >= minWordLength));
+            this.splitCache.set(item1,words1)
+        }
+        let words2 = this.splitCache.get(item2);
+        if(!words2) {
+            words2 = new Set<string>(item2.split(" ").filter(word => word.length >= minWordLength));
+            this.splitCache.set(item2,words2)
+        }
+        let toAdd : number;
+        let wordsMatched = 0;
         for(const word1 of words1){
-            if(words2.has(word1)) similarity += 100 * (1 + word1.length /10);
+            if(words2.has(word1)) {
+                wordsMatched++;
+                similarity += 100 * (1 + word1.length /10) * (1 + .3 * wordsMatched);
+            }
             else {
                 for(const word2 of words2){
-                    similarity += compareSpelling(word1,word2);
+                    toAdd = compareSpelling(word1,word2);
+                    if(toAdd > 0) wordsMatched++;
+                    similarity += 100 * (1 + word1.length /10) * (1 + .3 * wordsMatched) * toAdd;
                 }
             }
         }
@@ -268,10 +312,20 @@ export class Searcher{
     }
     
 }
+const storedSimilarity = new Map<string, Map<string, number>>();
+let tempMap : Map<string, number>;
+function compareSpelling(word1 : string, word2 : string) : number {
+    
 
-function compareSpelling(word1 : string, word2 : string) : number{
+    if(Math.abs(word1.length - word2.length) > 2) return 0;
+    if (Math.abs(word1.length - word2.length) * 3 >= word2.length) return 0;
 
-    if(Math.abs(word1.length - word2.length) > 3) return 0;
+    
+    const storedWord1 = storedSimilarity.get(word1);
+    if (storedWord1 !== undefined) {
+        const storedWord2 = storedWord1.get(word2);
+        if(storedWord2 !== undefined) return storedWord2
+    }
 
     const matrix : number[][] = [];
     for(let i = 0; i < word1.length + 1; i++){
@@ -303,7 +357,17 @@ function compareSpelling(word1 : string, word2 : string) : number{
 
     const distance = matrix[word1.length]![word2.length]!;
     const similarity = 1 - (distance)/word2.length;
-    return (similarity > .5)? similarity : 0;
+    const finalSim = (similarity > .65)? similarity : 0;
+
+    if(storedWord1) {
+        storedWord1.set(word2, finalSim);
+    } else {
+        tempMap = new Map<string, number>();
+        tempMap.set(word2, finalSim);
+        storedSimilarity.set(word1, tempMap);
+    }
+    
+    return finalSim;
 }
 
 function queueToArr(queue : MaxPriorityQueue<SearchResult>) : SearchResult[]{
