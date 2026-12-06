@@ -5,8 +5,17 @@ import type { Map as LeafletMap, Marker } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Coordinates, MapLocation } from "@/lib/map/locations";
 import { menuHref } from "@/lib/menus/links";
+import {LocationHours} from "@/components/menus/location-hours";
 
 interface Props { locations: MapLocation[]; userLocation?: Coordinates; selectedId: string | null; onSelect: (id: string) => void }
+
+function formatHour(hour: number): string {
+  const totalMins = Math.round(hour * 60);
+  const hourOfDay = Math.floor(totalMins / 60) %24;
+  const mins = String(totalMins % 60).padStart(2, "0");
+  return `${hourOfDay % 12 || 12}:${mins} ${hourOfDay < 12 ? "AM" : "PM"}`;
+}
+
 
 export function LeafletMapView({ locations, userLocation, selectedId, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
@@ -37,6 +46,17 @@ export function LeafletMapView({ locations, userLocation, selectedId, onSelect }
         const title = document.createElement("strong");
         title.textContent = location.name;
         content.append(title);
+        if(location.hours){
+          const [opens, closes] = location.hours;
+          const hours = document.createElement("div");
+          hours.textContent = `${formatHour(opens)} – ${formatHour(closes)}`;
+          content.append(hours);
+        }
+        if(typeof location.openStatus === "boolean"){
+          const status = document.createElement("div");
+          status.textContent = location.openStatus ? "Open now" : "Closed now";
+          content.append(status);
+        }
         if (location.menuId) {
           const link = document.createElement("a");
           link.href = menuHref(location.menuId);
@@ -96,6 +116,14 @@ export function LeafletMapView({ locations, userLocation, selectedId, onSelect }
 
   return <div className="relative isolate overflow-hidden rounded-xl border bg-muted">
     <div ref={container} role="region" aria-label="Interactive campus dining map" className="h-[360px] w-full sm:h-[480px]" />
+    {selectedLocation?.menuId && (
+      <div className="border-t bg-background px-3 py-2">
+        <LocationHours 
+          key={selectedLocation.menuId} 
+          locationId={selectedLocation.menuId} 
+        />
+      </div>
+    )}
     {error && <p role="alert" className="absolute inset-x-4 top-4 z-[1000] rounded bg-background p-3">The interactive map could not load. Use the location list below.</p>}
     {!error && tilesUnavailable && <p role="status" className="absolute inset-x-12 bottom-7 z-[1000] rounded bg-background p-2 text-sm">Some map tiles could not load. You can still use the location list.</p>}
     {userLocation && selectedLocation && <p role="status" className="border-t bg-background px-3 py-2 text-sm text-muted-foreground">Straight-line connection to {selectedLocation.name}.</p>}
