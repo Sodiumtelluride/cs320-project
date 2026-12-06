@@ -86,7 +86,7 @@ export function locationSlug(name: string): string {
 
 const locationCache = new Map<string, number>();
 
-async function getLocation(slug: string){
+export async function getLocation(slug: string){
     const cached = locationCache.get(slug);
     if(cached !== undefined) return cached;
 

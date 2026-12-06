@@ -55,6 +55,10 @@ export function MenuDatePicker({ date, today, lastDate, onChange }: MenuDatePick
   const firstMonth = today.slice(0, 7);
   const lastMonth = lastDate.slice(0, 7);
   const months = firstMonth === lastMonth ? [firstMonth] : [firstMonth, lastMonth];
+  const shortDate = new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00Z`));
+  const dateLabel = date === today ? "Today" : date === shiftMenuDate(today, 1) ? "Tomorrow" : shortDate;
 
   return (
     <div className="w-full sm:w-72">
@@ -66,7 +70,7 @@ export function MenuDatePicker({ date, today, lastDate, onChange }: MenuDatePick
           <DialogTrigger asChild>
             <Button type="button" variant="outline" className="h-10 min-w-0 flex-1 justify-between"
               aria-label={`Menu date: ${formatMenuDate(date)}${date === today ? " (Today)" : ""}`}>
-              {date}{date === today ? " (Today)" : ""}<CalendarDays aria-hidden="true" />
+              {dateLabel}<CalendarDays aria-hidden="true" />
             </Button>
           </DialogTrigger>
           <DialogContent className={cn("max-h-[85svh] overflow-y-auto p-4", months.length === 2 ? "max-w-xl" : "max-w-xs")}>

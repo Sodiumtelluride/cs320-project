@@ -18,7 +18,7 @@ export function convertTime(time: string): string {
     time = time.trim().toUpperCase();
 
     if(time === "MIDNIGHT"){
-        return "00:00";
+        return "23:59";
     }
 
     const match = time.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/);

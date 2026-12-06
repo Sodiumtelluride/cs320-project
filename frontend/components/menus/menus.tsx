@@ -11,6 +11,7 @@ import { MenuDatePicker } from "./menu-date-picker";
 import { MenuLegend, MenuTags } from "./menu-tags";
 import { useMenuResource } from "./use-menu-resource";
 import { DiningHallCards } from "./dining-hall-cards";
+import { LocationHours } from "./location-hours";
 
 export interface MenusProps {
   diningHalls: readonly DiningHall[];
@@ -23,6 +24,7 @@ export interface MenusProps {
   className?: string;
   locationHeading?: string;
   periodLabel?: string;
+  showLocationHours?: boolean;
 }
 
 function MenuResults({ query, diningHallName, dataSource, todayOnly }: {
@@ -84,7 +86,7 @@ function subscribeToCampusDate(onChange: () => void) {
   };
 }
 
-function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, initialCampusDate, initialMeal = "lunch", onSelectionChange, className, locationHeading = "Choose a dining hall", periodLabel = "Meal" }: MenusProps) {
+function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, initialCampusDate, initialMeal = "lunch", onSelectionChange, className, locationHeading = "Choose a dining hall", periodLabel = "Meal", showLocationHours = false }: MenusProps) {
   const controlsId = useId();
   const today = useSyncExternalStore(subscribeToCampusDate, getCampusDate, () => initialCampusDate ?? getCampusDate());
   const [selection, setSelection] = useState(() => {
@@ -122,7 +124,14 @@ function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, init
         <DiningHallCards diningHalls={diningHalls} selectedHallId={hall.id} onSelect={selectHall} compact />
       </section>
       <div className="flex flex-wrap items-end justify-between gap-5">
-        <div><h2 className="text-2xl font-semibold tracking-tight">{hall.name} Menu</h2><p className="mt-1 text-sm text-muted-foreground">{todayOnly ? "Today’s menu · " : "Menu for "}{formatMenuDate(query.date)}</p></div>
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-2xl font-semibold tracking-tight">{hall.name} Menu</h2>
+            {showLocationHours && todayOnly && <span className="text-sm text-muted-foreground">Today</span>}
+          </div>
+          {showLocationHours && <LocationHours key={hall.id} locationId={hall.id} />}
+          {!showLocationHours && <p className="mt-1 text-sm text-muted-foreground">{todayOnly ? "Today’s menu · " : "Menu for "}{formatMenuDate(query.date)}</p>}
+        </div>
         {!todayOnly && <MenuDatePicker date={query.date} today={today} lastDate={lastDate} onChange={(date) => select({ ...query, date })} />}
       </div>
       <div role="group" aria-label={periodLabel} className="flex flex-wrap gap-2">
