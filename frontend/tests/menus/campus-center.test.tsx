@@ -94,7 +94,13 @@ describe("Campus Center backend menu contract", () => {
       foods: { [food.id]: food },
       updatedAt: null,
     }));
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.startsWith("/api/locations/")) {
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }
+      return fetcher(input);
+    });
     const page = await MenusRoute({ searchParams: Promise.resolve({ hall: id, date: today }) });
     render(page);
     fireEvent.click(await screen.findByRole("button", { name: food.name }));

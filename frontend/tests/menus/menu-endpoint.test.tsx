@@ -46,7 +46,13 @@ describe("Menu page API integration", () => {
       expect(url.pathname).toBe("/api/menus");
       return Response.json(dayMenu(url.searchParams.get("location")!, url.searchParams.get("date")!));
     });
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.startsWith("/api/locations/")) {
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }
+      return fetcher(input);
+    });
     render(<MenuPage initialHallId="berkshire" initialDate="2026-11-09" />);
 
     fireEvent.click(await screen.findByRole("button", { name: "API test item" }));
@@ -69,7 +75,13 @@ describe("Menu page API integration", () => {
       expect(url.pathname).toBe("/api/menus");
       return Response.json(dayMenu(url.searchParams.get("location")!, url.searchParams.get("date")!));
     });
-    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname.startsWith("/api/locations/")) {
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }
+      return fetcher(input);
+    });
     render(<MenuPage initialHallId="whitmore-cafe" initialDate="2026-11-09" initialMeal="daily-offerings" />);
     await screen.findByRole("button", { name: "API test item" });
     fireEvent.click(screen.getByRole("button", { name: "Next day" }));
@@ -79,4 +91,41 @@ describe("Menu page API integration", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ location: "whitmore-cafe", date: "2026-11-10" });
     expect(new URLSearchParams(window.location.search).get("date")).toBe("2026-11-10");
   });
+  it("shows hours for a location and updates when changing a location", async () =>{
+    vi.stubGlobal("fetch", async (input: RequestInfo|URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if(url.pathname === "/api/menus"){
+        return Response.json(dayMenu(url.searchParams.get("location")!, url.searchParams.get("date")!));
+      }
+      if(url.pathname === "/api/locations/berkshire/hours"){
+        return Response.json({
+          hours_date: "2026-11-09",
+          opens_at: "11:00",
+          closes_at: "00:00"
+        })
+      }
+      if(url.pathname === "/api/locations/berkshire/is-open"){
+        return Response.json({
+          isOpen: true
+        })
+      }
+      return new Response(null, {status: 404})
+    });
+    render(<MenuPage initialHallId="berkshire" initialDate="2026-11-09" />);
+
+    const picker = screen.getByRole("region", {name: "Choose a dining hall"});
+    const status = await screen.findByText("Open now");
+    const hours = await screen.findByText("11:00 AM – 12:00 AM");
+
+    expect(picker.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hours.parentElement?.textContent).toBe("Today’s hours · 11:00 AM – 12:00 AM");
+    fireEvent.click(screen.getByRole("button", {name: "Select Worcester"}));
+
+    expect(screen.getByRole("heading", {name: "Worcester Menu"})).toBeTruthy();
+    expect(await screen.findByText("Status unavailable")).toBeTruthy();
+    expect(await screen.findByText("Unavailable", {exact: true})).toBeTruthy();
+    expect(screen.queryByText("Open now")).toBeNull();
+    expect(screen.queryByText("11:00 AM – 12:00 AM")).toBeNull();
+  })
 });

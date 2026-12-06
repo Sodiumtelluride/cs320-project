@@ -123,7 +123,8 @@ describe("Campus backend responses", () => {
     expect(screen.getByRole("button", { name: /^Menu date:/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Select Argo Tea" }));
     await screen.findByText("Menu information is not available yet.");
-    expect(screen.getByText("Today’s menu · Tue, October 27, 2026")).toBeTruthy();
+    const heading = screen.getByRole("heading", { name: "Argo Tea Menu" });
+    expect(heading.nextElementSibling?.textContent).toBe("Today");
     expect(screen.queryByRole("button", { name: /^Menu date:|^Previous day$|^Next day$/ })).toBeNull();
     expect(screen.getByRole("link", { name: "View today’s menu on UMass Dining" }).getAttribute("href")).toBe("https://www.umassdining.com/menu/argo-tea-menu");
     const request = new URL(String(fetcher.mock.calls.at(-1)?.[0]));
