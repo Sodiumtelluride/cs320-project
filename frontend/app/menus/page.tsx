@@ -6,6 +6,7 @@ import { findCampusLocation, getCategoryLocations, isDiningCategory } from "@/li
 import { DiningLandingPage } from "@/menus/landing-page";
 import { MenuPage } from "@/menus/menu-page";
 import { DiningCategoryPage } from "@/menus/category-page";
+import { getCurrentMeal } from "@/lib/menus/meal-times";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,9 @@ export default async function MenusRoute({ searchParams }: MenusRouteProps) {
   const lastDate = hall.menuDateMode === "today-only" ? today : getLastMenuDate(today);
   const date = resolveMenuDate(typeof params.date === "string" ? params.date : undefined, today, lastDate);
   const requestedMeal = MEALS.find((entry) => entry.id === params.meal)?.id;
-  const defaultMeal = hall.meals?.includes("lunch") ? "lunch" : hall.meals?.includes("daily-offerings") ? "daily-offerings" : hall.meals?.[0] ?? "lunch";
+  const defaultMeal = campusLocation
+    ? hall.meals?.includes("lunch") ? "lunch" : hall.meals?.includes("daily-offerings") ? "daily-offerings" : hall.meals?.[0] ?? "lunch"
+    : getCurrentMeal(hall, date);
   const meal = requestedMeal && (!hall.meals || hall.meals.includes(requestedMeal)) ? requestedMeal : defaultMeal;
 
   return <MenuPage key={`${hall.id}:${date}:${meal}`} initialHallId={hall.id} initialDate={date} initialCampusDate={today} initialMeal={meal} />;

@@ -12,6 +12,8 @@ import { MenuLegend, MenuTags } from "./menu-tags";
 import { useMenuResource } from "./use-menu-resource";
 import { DiningHallCards } from "./dining-hall-cards";
 import { LocationHours } from "./location-hours";
+import { getAvailableMeals, getCurrentMeal } from "@/lib/menus/meal-times";
+import { DEMO_DINING_HALLS } from "@/lib/menus/dining-halls";
 
 export interface MenusProps {
   diningHalls: readonly DiningHall[];
@@ -97,13 +99,7 @@ function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, init
       meal: initialMeal,
     };
   });
-function getAvailableMeals(hall: DiningHall, date: string){
-  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
-  const showBrunch = (day === 0 || day === 6) && (hall.id === "hampshire" || hall.id === "franklin");
-  return MEALS.filter((meal) => !hall.meals || hall.meals.includes(meal.id))
-              .filter((meal) => !showBrunch || meal.id !== "breakfast")
-              .map((meal) => showBrunch && meal.id === "lunch" ? { ...meal, label: "Brunch" } : meal);
-}
+
 
   const hall = diningHalls.find((entry) => entry.id === selection.diningHallId) ?? diningHalls[0];
   const todayOnly = hall.menuDateMode === "today-only";
@@ -119,9 +115,18 @@ function getAvailableMeals(hall: DiningHall, date: string){
 
   function selectHall(id: string) {
     const nextHall = diningHalls.find((entry) => entry.id === id)!;
-    const options = MEALS.filter((entry) => !nextHall.meals || nextHall.meals.includes(entry.id));
-    const nextMeal = options.find((entry) => entry.id === query.meal)?.id ?? options.find((entry) => entry.id === "lunch")?.id ?? options[0]?.id ?? "lunch";
-    select({ ...query, diningHallId: id, date: nextHall.menuDateMode === "today-only" ? today : query.date, meal: nextMeal });
+    const date = nextHall.menuDateMode === "today-only" ? today : query.date;
+    if (DEMO_DINING_HALLS.some((entry) => entry.id === id)) {
+      select({ diningHallId: id, date, meal: getCurrentMeal(nextHall, date) });
+      return;
+    }
+
+    const options = getAvailableMeals(nextHall, date);
+    const meal = options.find((entry) => entry.id === query.meal)?.id
+      ?? options.find((entry) => entry.id === "lunch")?.id
+      ?? options[0]?.id
+      ?? "lunch";
+    select({ diningHallId: id, date, meal });
   }
 
   return (
