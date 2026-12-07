@@ -104,6 +104,62 @@ describe("Catalogue search", () => {
     expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
   });
 
+  it("paints 25 rows, reveals 25 more on each scroll, and stops at the end of the reply", async () => {
+    const dishes = Array.from({ length: 60 }, (_, i) => row(i + 1, "Dish " + i, 100 + i));
+    fetcher.mockImplementation(() => ok(dishes));
+    const input = start("dish");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("60 results"); // the count covers the whole reply, not one page
+    const list = screen.getByRole("listbox");
+    expect(within(list).getAllByRole("option")).toHaveLength(25);
+    expect(screen.getByText(/^Showing 25 of 60/)).toBeTruthy();
+    expect(within(list).queryByRole("option", { name: "Dish 25" })).toBeNull();
+
+    fireEvent.scroll(list);
+    expect(within(list).getAllByRole("option")).toHaveLength(50);
+    expect(within(list).queryByRole("option", { name: "Dish 25" })).toBeTruthy();
+    expect(screen.getByText(/^Showing 50 of 60/)).toBeTruthy();
+
+    fireEvent.scroll(list); // the last page is the end of what the backend sent
+    fireEvent.scroll(list);
+    expect(within(list).getAllByRole("option")).toHaveLength(60);
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    expect(screen.getByText("60 results")).toBeTruthy();
+  });
+
+  it("pulls in the next page while arrowing so the highlighted row is always in the list", async () => {
+    const dishes = Array.from({ length: 60 }, (_, i) => row(i + 1, "Dish " + i, 100 + i));
+    fetcher.mockImplementation(() => ok(dishes));
+    const input = start("dish");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("60 results");
+    expect(screen.getAllByRole("option")).toHaveLength(25);
+
+    for (let index = 0; index < 18; index++) fireEvent.keyDown(input, { key: "ArrowDown" });
+    const shown = screen.getAllByRole("option");
+    expect(shown).toHaveLength(50); // reaching the 18th row already asked for the next 25
+    expect(input.getAttribute("aria-activedescendant")).toBe(shown[17].id);
+
+    fireEvent.keyDown(input, { key: "End" });
+    const all = screen.getAllByRole("option");
+    expect(all).toHaveLength(60);
+    expect(input.getAttribute("aria-activedescendant")).toBe(all[59].id);
+  });
+
+  it("starts a new reply at the first page and leaves capped suggestions alone", async () => {
+    const dishes = Array.from({ length: 60 }, (_, i) => row(i + 1, "Dish " + i, 100 + i));
+    fetcher.mockImplementation(() => ok(dishes));
+    const input = start("dish");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("60 results");
+    fireEvent.scroll(screen.getByRole("listbox"));
+    expect(screen.getAllByRole("option")).toHaveLength(50);
+
+    fireEvent.change(input, { target: { value: "dish two" } });
+    expect(await screen.findAllByRole("option")).toHaveLength(20); // suggestions keep their 20-row limit
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+  });
+
   it("shows serving halls independently of today's listings on the row and in the selected dish", async () => {
     fetcher.mockImplementation(() => ok([
       { ...row(1, "Chili"), locations: ["Berkshire", "Worcester"] },
