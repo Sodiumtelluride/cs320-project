@@ -5,6 +5,8 @@ import type { Map as LeafletMap, Marker } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Coordinates, MapLocation } from "@/lib/map/locations";
 import { menuHref } from "@/lib/menus/links";
+import {formatTime} from "@/components/menus/location-hours";
+import {getCampusDate} from "@/lib/menus/date";
 
 interface Props { locations: MapLocation[]; userLocation?: Coordinates; selectedId: string | null; onSelect: (id: string) => void }
 
@@ -37,6 +39,11 @@ export function LeafletMapView({ locations, userLocation, selectedId, onSelect }
         const title = document.createElement("strong");
         title.textContent = location.name;
         content.append(title);
+        const hoursRow = document.createElement("div");
+        const menuId = location.menuId;
+        if (menuId) {
+          content.append(hoursRow);
+        }
         if (location.menuId) {
           const link = document.createElement("a");
           link.href = menuHref(location.menuId);
@@ -48,6 +55,34 @@ export function LeafletMapView({ locations, userLocation, selectedId, onSelect }
           title: location.name, alt: location.name,
           icon: L.divIcon({ className: "", html: '<span style="display:block;width:24px;height:24px;background:#881c1b;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #555"></span>', iconSize: [24, 24], iconAnchor: [12, 12] }),
         }).bindPopup(content).addTo(instance);
+        if(menuId){
+          marker.on("popupopen", async () => {
+            hoursRow.textContent = "Loading today's hours...";
+            try {
+              const response = await fetch(
+                `/api/locations/${encodeURIComponent(menuId)}/hours`,
+                { cache: "no-store", signal: AbortSignal.timeout(8000) },
+              );
+              if (!response.ok) {
+                throw new Error("Hours unavailable");
+              }
+              const { hours_date, opens_at, closes_at } = await response.json();
+              const opens = formatTime(opens_at);
+              const closes = formatTime(closes_at);
+              if (hours_date !== getCampusDate()) {
+                hoursRow.textContent = "Today's hours unavailable";
+              } else if (opens_at === null && closes_at === null) {
+                hoursRow.textContent = "Closed all day";
+              } else {
+                hoursRow.textContent = opens && closes ? `Today's hours: ${opens} – ${closes}` : "Today's hours unavailable";
+              }
+            } catch {
+              hoursRow.textContent = "Today's hours unavailable";
+            } finally {
+              if (marker.isPopupOpen()) marker.getPopup()?.update();
+            }
+          });
+        }
         marker.on("click", () => select.current(location.id));
         currentMarkers.set(location.id, marker);
       }
@@ -96,6 +131,10 @@ export function LeafletMapView({ locations, userLocation, selectedId, onSelect }
 
   return <div className="relative isolate overflow-hidden rounded-xl border bg-muted">
     <div ref={container} role="region" aria-label="Interactive campus dining map" className="h-[360px] w-full sm:h-[480px]" />
+    {selectedLocation?.menuId && (
+      <div className="border-t bg-background px-3 py-2">
+      </div>
+    )}
     {error && <p role="alert" className="absolute inset-x-4 top-4 z-[1000] rounded bg-background p-3">The interactive map could not load. Use the location list below.</p>}
     {!error && tilesUnavailable && <p role="status" className="absolute inset-x-12 bottom-7 z-[1000] rounded bg-background p-2 text-sm">Some map tiles could not load. You can still use the location list.</p>}
     {userLocation && selectedLocation && <p role="status" className="border-t bg-background px-3 py-2 text-sm text-muted-foreground">Straight-line connection to {selectedLocation.name}.</p>}

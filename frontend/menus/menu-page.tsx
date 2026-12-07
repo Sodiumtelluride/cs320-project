@@ -56,7 +56,7 @@ export function MenuPage({ initialHallId, initialDate, initialCampusDate, initia
         </div>
       </section>}
       <Menus diningHalls={locations} dataSource={source} initialHallId={initialHallId} initialDate={initialDate} initialCampusDate={initialCampusDate} initialMeal={initialMeal} onSelectionChange={handleSelectionChange}
-        locationHeading={category ? "Choose a location" : "Choose a dining hall"} periodLabel={category ? "Menu section" : "Meal"} />
+        locationHeading={category ? "Choose a location" : "Choose a dining hall"} periodLabel={category ? "Menu section" : "Meal"} showLocationHours />
       <section aria-label="More dining locations" className="mt-10 border-t pt-8">
         <h2 className="mb-4 text-lg font-semibold">Explore more locations</h2>
         <DiningCategoryCards compact />

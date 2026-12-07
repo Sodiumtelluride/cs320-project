@@ -11,6 +11,9 @@ import { MenuDatePicker } from "./menu-date-picker";
 import { MenuLegend, MenuTags } from "./menu-tags";
 import { useMenuResource } from "./use-menu-resource";
 import { DiningHallCards } from "./dining-hall-cards";
+import { LocationHours } from "./location-hours";
+import { getAvailableMeals, getCurrentMeal } from "@/lib/menus/meal-times";
+import { DEMO_DINING_HALLS } from "@/lib/menus/dining-halls";
 
 export interface MenusProps {
   diningHalls: readonly DiningHall[];
@@ -23,6 +26,7 @@ export interface MenusProps {
   className?: string;
   locationHeading?: string;
   periodLabel?: string;
+  showLocationHours?: boolean;
 }
 
 function MenuResults({ query, diningHallName, dataSource, todayOnly }: {
@@ -84,7 +88,7 @@ function subscribeToCampusDate(onChange: () => void) {
   };
 }
 
-function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, initialCampusDate, initialMeal = "lunch", onSelectionChange, className, locationHeading = "Choose a dining hall", periodLabel = "Meal" }: MenusProps) {
+function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, initialCampusDate, initialMeal = "lunch", onSelectionChange, className, locationHeading = "Choose a dining hall", periodLabel = "Meal", showLocationHours = false }: MenusProps) {
   const controlsId = useId();
   const today = useSyncExternalStore(subscribeToCampusDate, getCampusDate, () => initialCampusDate ?? getCampusDate());
   const [selection, setSelection] = useState(() => {
@@ -95,10 +99,12 @@ function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, init
       meal: initialMeal,
     };
   });
+
+
   const hall = diningHalls.find((entry) => entry.id === selection.diningHallId) ?? diningHalls[0];
   const todayOnly = hall.menuDateMode === "today-only";
   const lastDate = todayOnly ? today : getLastMenuDate(today);
-  const availableMeals = MEALS.filter((meal) => !hall.meals || hall.meals.includes(meal.id));
+  const availableMeals = getAvailableMeals(hall, selection.date);
   const meal = availableMeals.find((entry) => entry.id === selection.meal)?.id ?? availableMeals.find((entry) => entry.id === "lunch")?.id ?? availableMeals[0]?.id ?? "lunch";
   const query: MenuQuery = { diningHallId: hall.id, date: resolveMenuDate(selection.date, today, lastDate), meal };
 
@@ -109,9 +115,18 @@ function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, init
 
   function selectHall(id: string) {
     const nextHall = diningHalls.find((entry) => entry.id === id)!;
-    const options = MEALS.filter((entry) => !nextHall.meals || nextHall.meals.includes(entry.id));
-    const nextMeal = options.find((entry) => entry.id === query.meal)?.id ?? options.find((entry) => entry.id === "lunch")?.id ?? options[0]?.id ?? "lunch";
-    select({ ...query, diningHallId: id, date: nextHall.menuDateMode === "today-only" ? today : query.date, meal: nextMeal });
+    const date = nextHall.menuDateMode === "today-only" ? today : query.date;
+    if (DEMO_DINING_HALLS.some((entry) => entry.id === id)) {
+      select({ diningHallId: id, date, meal: getCurrentMeal(nextHall, date) });
+      return;
+    }
+
+    const options = getAvailableMeals(nextHall, date);
+    const meal = options.find((entry) => entry.id === query.meal)?.id
+      ?? options.find((entry) => entry.id === "lunch")?.id
+      ?? options[0]?.id
+      ?? "lunch";
+    select({ diningHallId: id, date, meal });
   }
 
   return (
@@ -122,7 +137,14 @@ function MenuBrowser({ diningHalls, dataSource, initialHallId, initialDate, init
         <DiningHallCards diningHalls={diningHalls} selectedHallId={hall.id} onSelect={selectHall} compact />
       </section>
       <div className="flex flex-wrap items-end justify-between gap-5">
-        <div><h2 className="text-2xl font-semibold tracking-tight">{hall.name} Menu</h2><p className="mt-1 text-sm text-muted-foreground">{todayOnly ? "Today’s menu · " : "Menu for "}{formatMenuDate(query.date)}</p></div>
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-2xl font-semibold tracking-tight">{hall.name} Menu</h2>
+            {showLocationHours && todayOnly && <span className="text-sm text-muted-foreground">Today</span>}
+          </div>
+          {showLocationHours && <LocationHours key={hall.id} locationId={hall.id} />}
+          {!showLocationHours && <p className="mt-1 text-sm text-muted-foreground">{todayOnly ? "Today’s menu · " : "Menu for "}{formatMenuDate(query.date)}</p>}
+        </div>
         {!todayOnly && <MenuDatePicker date={query.date} today={today} lastDate={lastDate} onChange={(date) => select({ ...query, date })} />}
       </div>
       <div role="group" aria-label={periodLabel} className="flex flex-wrap gap-2">
