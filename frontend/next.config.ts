@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // Set this only after the backend publishes its menu-item lookup.
-const nutritionPath = process.env.SEARCH_NUTRITION_PATH?.trim();
+const nutritionPath = process.env.SEARCH_NUTRITION_PATH?.trim() || "/api/menu-items/:id";
 if (nutritionPath && !/^\/api\/(?:[\w-]+\/)*:id(?:\/[\w-]+)*$/.test(nutritionPath)) {
   throw new Error("SEARCH_NUTRITION_PATH must be an /api/ path with one :id segment.");
 }
