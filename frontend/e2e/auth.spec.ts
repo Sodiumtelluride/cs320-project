@@ -153,4 +153,38 @@ test("profile allergy choices apply to suggestions and full search", async ({ pa
   expect(allergies).toEqual(["milk", "Kiwi", "Fish"]);
   await page.getByRole("button", { name: "Remove Fish" }).click();
   await expect(dropdown.locator('option[value="Fish"]')).toBeEnabled();
+  await dropdown.selectOption("Fish");
+  await dropdown.locator("xpath=ancestor::form").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove Fish" })).toBeVisible();
+  const refreshed = page.waitForRequest(req => {
+    const url = new URL(req.url());
+    return url.pathname === "/api/search/partial" && url.searchParams.get("query") === "beans";
+  });
+  await search.fill("beans");
+  expect(new URL((await refreshed).url()).searchParams.getAll("filter")).toEqual(["Fish"]);
+});
+
+test("typing during session restoration keeps the query and uses saved filters", async ({ page }) => {
+  let releaseSession!: () => void;
+  const pending = new Promise<void>(resolve => { releaseSession = resolve; });
+  await page.route("**/api/auth/me", async route => {
+    await pending;
+    await route.fulfill({ json: [{ id: "user-id", email: "student@umass.edu", favoriteFoods: [], allergies: ["Fish"] }] });
+  });
+  const requests: URL[] = [];
+  await page.route("**/api/search**", route => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/");
+  const search = page.getByRole("combobox", { name: "Search food items" });
+  await search.fill("rice");
+  await expect(page.getByRole("button", { name: "Log in", exact: true }).first()).toBeDisabled();
+  releaseSession();
+  await expect(page.getByText("Signed in", { exact: true })).toBeVisible();
+  await expect(search).toHaveValue("rice");
+  await expect(search).toBeFocused();
+  await expect(page.getByText("No result found", { exact: true })).toBeVisible();
+  expect(requests.map(url => [url.pathname, url.searchParams.get("query"), url.searchParams.getAll("filter")]))
+    .toEqual([["/api/search/partial", "rice", ["Fish"]]]);
 });

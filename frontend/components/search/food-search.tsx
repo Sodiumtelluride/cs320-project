@@ -27,9 +27,12 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("partial");
   const [extraFilters, setExtraFilters] = useState<SearchFilter[]>([]);
-  const [omittedFilters, setOmittedFilters] = useState<SearchFilter[]>([]);
+  const [omittedFilters, setOmittedFilters] = useState<(typeof ALLERGENS)[number][]>([]);
   const savedNames = savedAllergies.map(name => name.trim().toLowerCase());
   const defaults = ALLERGENS.filter(name => savedNames.includes(name.toLowerCase()));
+  // An omission applies only while that allergy is saved on the profile.
+  const stillOmitted = omittedFilters.filter(name => defaults.includes(name));
+  if (stillOmitted.length !== omittedFilters.length) setOmittedFilters(stillOmitted);
   const unsupported = savedAllergies.filter((_, index) => !ALLERGENS.some(name => name.toLowerCase() === savedNames[index]));
   const filters = [...new Set([...defaults.filter(name => !omittedFilters.includes(name)), ...extraFilters])];
 

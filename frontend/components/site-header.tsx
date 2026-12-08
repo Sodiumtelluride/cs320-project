@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Info, Map, UserRound, Utensils } from "lucide-react";
@@ -19,6 +20,11 @@ const links = [
 export function SiteHeader() {
   const pathname = usePathname();
   const { user, loading, openAuth } = useAuth();
+  const account = user?.id ?? user?.email ?? "guest";
+  const [initialAccount, setInitialAccount] = useState<string>();
+  if (!loading && initialAccount === undefined) setInitialAccount(account);
+  // Session restoration keeps the input mounted. Later account switches reset search.
+  const searchKey = initialAccount === undefined || account === initialAccount ? "initial" : `account:${account}`;
   return (
     <header className="border-b">
       <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-5 sm:px-8 md:grid-cols-[auto_minmax(0,1fr)_auto]">
@@ -29,7 +35,7 @@ export function SiteHeader() {
           <span className="whitespace-nowrap text-sm font-bold tracking-tight sm:text-xl">UMass <span className="text-primary">Dining</span></span>
         </Link>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-1 md:px-4">
-          <FoodSearch key={user?.id ?? user?.email ?? "guest"} savedAllergies={user?.allergies} accountLoading={loading} />
+          <FoodSearch key={searchKey} savedAllergies={user?.allergies} accountLoading={loading} />
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-1 sm:gap-2 md:col-start-3">
           {user ? <span className="text-xs text-muted-foreground sm:text-sm">Signed in</span> : <>
