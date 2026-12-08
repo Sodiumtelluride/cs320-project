@@ -15,6 +15,17 @@ const aliases: Record<string, string> = {
   "MORRILL LIFE AND EARTH CAFÉ": "morrill-cafe",
 };
 
+function readHours(value: unknown): [number, number] | undefined {
+  if (!Array.isArray(value) || value.length !== 2){
+    return undefined;
+  }
+  const [opens, closes] = value;
+  if (typeof opens !== "number" || typeof closes !== "number"){
+    return undefined;
+  }
+  return opens>=0 && closes>opens && closes<=24 ? [opens, closes] : undefined;
+}
+
 export function isCoordinates(value: unknown): value is Coordinates {
   if (!value || typeof value !== "object") return false;
   const { latitude, longitude } = value as Coordinates;
@@ -22,8 +33,6 @@ export function isCoordinates(value: unknown): value is Coordinates {
     && typeof longitude === "number" && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
 }
 
-// Adapt Victor's {name, coords, distance, hours, openStatus} response. We deliberately
-// omit hours/openStatus: #42 currently supplies placeholder hours, not verified data.
 export function parseLocations(value: unknown): MapLocation[] {
   if (!Array.isArray(value)) throw new Error("Invalid map response");
   const seen = new Set<string>();
@@ -38,8 +47,9 @@ export function parseLocations(value: unknown): MapLocation[] {
     seen.add(id);
     const known = knownLocations.find(location => location.id === id || location.name === item.name
       || location.id === aliases[item.name as string]);
+
     return {
-      id, name: known?.name ?? item.name, coords: item.coords,
+      id, name: known?.name ?? item.name, coords: item.coords, 
       ...(known ? { menuId: known.id } : {}),
       ...(typeof item.distance === "number" && Number.isFinite(item.distance) && item.distance >= 0
         ? { distance: item.distance } : {}),

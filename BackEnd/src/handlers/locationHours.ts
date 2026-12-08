@@ -1,7 +1,11 @@
 import type { Request, Response } from "express-serve-static-core";
 import {supabase} from "../db/supabase.js";
+import {getLocation} from "./menus.js";
 
-async function getLocationHours(locationId: string){
+async function getLocationHours(idOrSlug: string){
+    const locationId = /^\d+$/.test(idOrSlug) ? idOrSlug : await getLocation(idOrSlug);
+    if (locationId === null) return null;
+
     const {data, error} = await supabase 
         .from("locations")
         .select("id, name, opens_at, closes_at, hours_date")

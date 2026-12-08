@@ -3,9 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { FoodSearch } from "@/components/search/food-search";
 import { getSearchResults } from "@/lib/search/catalogue";
 
+vi.mock("@/components/menus/favorite-food-toggle", () => ({ FavoriteFoodToggle: () => null }));
+
 const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 const ok = (body: unknown) => Promise.resolve(Response.json(body));
 const row = (id: number, mealName: string, score: number | null = 0) => ({ id, mealName, score });
+const food = (id: number, name: string, extra: Record<string, unknown> = {}) => ({
+  id: String(id), name, dietaryTags: [], allergens: null, ingredients: null, healthfulnessScore: null, carbonRating: null, nutrition: null, updatedAt: null, sourceUrl: null, ...extra,
+});
 
 beforeEach(() => { fetcher.mockReset(); vi.stubGlobal("fetch", fetcher); vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "0"); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
@@ -49,7 +54,7 @@ describe("Catalogue search", () => {
   it("passes the selected mealInfo ID to the existing dialog without displaying new hall names", async () => {
     vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "1");
     fetcher.mockImplementation(url => url.startsWith("/api/search-nutrition/")
-      ? ok({ nutrition: { calories: 210 } })
+      ? ok(food(31, "Salmon", { nutrition: { calories: 210 } }))
       : ok([{ mealInfo: row(31, "Salmon", 42), locations: ["Worcester"] }]));
     const input = start("sa");
     fireEvent.keyDown(input, { key: "Enter" });
@@ -104,8 +109,64 @@ describe("Catalogue search", () => {
     expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
   });
 
+  it("paints 25 rows, reveals 25 more on each scroll, and stops at the end of the reply", async () => {
+    const dishes = Array.from({ length: 60 }, (_, i) => row(i + 1, "Dish " + i, 100 + i));
+    fetcher.mockImplementation(() => ok(dishes));
+    const input = start("dish");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("60 results"); // the count covers the whole reply, not one page
+    const list = screen.getByRole("listbox");
+    expect(within(list).getAllByRole("option")).toHaveLength(25);
+    expect(screen.getByText(/^Showing 25 of 60/)).toBeTruthy();
+    expect(within(list).queryByRole("option", { name: "Dish 25" })).toBeNull();
+
+    fireEvent.scroll(list);
+    expect(within(list).getAllByRole("option")).toHaveLength(50);
+    expect(within(list).queryByRole("option", { name: "Dish 25" })).toBeTruthy();
+    expect(screen.getByText(/^Showing 50 of 60/)).toBeTruthy();
+
+    fireEvent.scroll(list); // the last page is the end of what the backend sent
+    fireEvent.scroll(list);
+    expect(within(list).getAllByRole("option")).toHaveLength(60);
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    expect(screen.getByText("60 results")).toBeTruthy();
+  });
+
+  it("pulls in the next page while arrowing so the highlighted row is always in the list", async () => {
+    const dishes = Array.from({ length: 60 }, (_, i) => row(i + 1, "Dish " + i, 100 + i));
+    fetcher.mockImplementation(() => ok(dishes));
+    const input = start("dish");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("60 results");
+    expect(screen.getAllByRole("option")).toHaveLength(25);
+
+    for (let index = 0; index < 18; index++) fireEvent.keyDown(input, { key: "ArrowDown" });
+    const shown = screen.getAllByRole("option");
+    expect(shown).toHaveLength(50); // reaching the 18th row already asked for the next 25
+    expect(input.getAttribute("aria-activedescendant")).toBe(shown[17].id);
+
+    fireEvent.keyDown(input, { key: "End" });
+    const all = screen.getAllByRole("option");
+    expect(all).toHaveLength(60);
+    expect(input.getAttribute("aria-activedescendant")).toBe(all[59].id);
+  });
+
+  it("starts a new reply at the first page and leaves capped suggestions alone", async () => {
+    const dishes = Array.from({ length: 60 }, (_, i) => row(i + 1, "Dish " + i, 100 + i));
+    fetcher.mockImplementation(() => ok(dishes));
+    const input = start("dish");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("60 results");
+    fireEvent.scroll(screen.getByRole("listbox"));
+    expect(screen.getAllByRole("option")).toHaveLength(50);
+
+    fireEvent.change(input, { target: { value: "dish two" } });
+    expect(await screen.findAllByRole("option")).toHaveLength(20); // suggestions keep their 20-row limit
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+  });
+
   it("shows serving halls independently of today's listings on the row and in the selected dish", async () => {
-    fetcher.mockImplementation(() => ok([
+    fetcher.mockImplementation(url => url.startsWith("/api/search-nutrition/") ? ok(food(1, "Chili")) : ok([
       { ...row(1, "Chili"), locations: ["Berkshire", "Worcester"] },
       { ...row(2, "Cold noodles"), locations: ["Franklin", "Hampshire"], locationsToday: ["Hampshire"] },
       { ...row(3, "Pilaf"), locations: ["Franklin"], locationsToday: [] },
@@ -121,7 +182,7 @@ describe("Catalogue search", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Chili" }));
     expect(dialog.getByText("Locations: Berkshire, Worcester")).toBeTruthy();
     expect(dialog.queryByText(/today/i)).toBeNull();
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("omits unusable optional metadata without losing the dish or any other valid location information", async () => {
@@ -247,7 +308,7 @@ describe("Catalogue search", () => {
 
 describe("Nutrition on selection", () => {
   it("opens the in-page popup without calling an unpublished route, and returns to the same filtered search", async () => {
-    fetcher.mockImplementation(() => ok([row(12, "Broccoli")]));
+    fetcher.mockImplementation(url => url.startsWith("/api/search-nutrition/") ? ok(food(12, "Broccoli")) : ok([row(12, "Broccoli")]));
     const input = start();
     const panel = filters();
     fireEvent.click(panel.getByRole("checkbox", { name: "Milk" }));
@@ -256,10 +317,9 @@ describe("Nutrition on selection", () => {
     const dish = await screen.findByRole("option", { name: /Broccoli/ });
     fireEvent.click(dish);
     const dialog = within(await screen.findByRole("dialog", { name: "Broccoli" }));
-    expect(dialog.getByRole("heading", { name: "Nutrition Facts" })).toBeTruthy();
+    expect(await dialog.findByRole("heading", { name: "Nutrition Facts" })).toBeTruthy();
     expect(dialog.queryByText(/today|^locations:/i)).toBeNull();
-    expect(dialog.getByText(/aren’t available in search yet/)).toBeTruthy();
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
     fireEvent.click(dialog.getByRole("button", { name: /Close/ }));
     await waitFor(() => expect(document.activeElement).toBe(input));
     expect(input.value).toBe("broc");
@@ -269,7 +329,7 @@ describe("Nutrition on selection", () => {
   it("when configured, loads facts only for the chosen ID (including a dish not listed today)", async () => {
     vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "1");
     fetcher.mockImplementation(url => url.startsWith("/api/search-nutrition/")
-      ? ok({ nutrition: { calories: 236, sodium: { amount: 45, unit: "mg" } } })
+      ? ok(food(14, "Falafel", { nutrition: { calories: 236, sodium: { amount: 45, unit: "mg" } } }))
       : ok([{ ...row(14, "Falafel"), locationsToday: [] }, row(30, "Fava beans")]));
     const input = start("fa");
     await screen.findAllByRole("option");
@@ -289,12 +349,12 @@ describe("Nutrition on selection", () => {
     vi.stubEnv("NEXT_PUBLIC_SEARCH_NUTRITION_ENABLED", "1");
     fetcher.mockImplementationOnce(() => ok([row(3, "Soup")]))
       .mockImplementationOnce(() => ok({ error: "no nutrition service" }))
-      .mockImplementationOnce(() => ok({ nutrition: null }));
+      .mockImplementationOnce(() => ok(food(3, "Soup")));
     start("sou");
     fireEvent.click(await screen.findByRole("option", { name: /Soup/ }));
     const dialog = within(await screen.findByRole("dialog", { name: "Soup" }));
     await dialog.findByRole("alert");
     fireEvent.click(dialog.getByRole("button", { name: "Try again" }));
-    expect(await dialog.findByText(/has not been provided/)).toBeTruthy();
+    expect(await dialog.findByText(/Nutrition information has not been provided/)).toBeTruthy();
   });
 });

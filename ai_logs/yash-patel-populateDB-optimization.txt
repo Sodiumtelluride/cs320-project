@@ -1,0 +1,36 @@
+Task Title: Add Optimizations for Populating the database
+
+## Main Takeaways
+
+The original version of the population functions, populated every meal one at a time (sequentially), with each ingredient and allergen one at a time. As a result, the population took almost an hour to fill the DB with all menus. As a result, instead we have to batch insert multiple ingredients for a sepcific meal at the same time, and batch insert multiple meals for a location at the same time. As a result, we refactored/imporved much of the original code to batch insert most data and to have multiple runs at the same time, bringing populating times to less than 10 minutes. 
+
+## Resource Usage
+
+Tool and Model(s) Used: Chat GPT-6.1 Sol Light
+
+Tokens Used and Dollar Equaivalent: Estimated around 1M tokens at around $0.23
+
+## Chat Logs
+
+Excerpt from the final implementation exchange.
+
+> User: So, I have these two files menuData and populateMenus that work together to populate our db with menus, since our first version, I expanded menuData to batch insert ingredients and allergens/menu items so population will speed up, now we need to update populateMenus to use the menuData functions correctly, and then add optimizations to the populateMenus functions, I think we need ot batch insert most of this stuff. I'm thinking we batch meal rows by location, then batch menu items, ingredient and allergen info. What are your thoughts, and show me your implementation in the directory
+
+<details><summary>Updated 1 file and ran a TypeScript check</summary>
+
+> Assistant: I’ll apply the batching update in the workspace, then check it against the backend’s TypeScript configuration.
+>
+> - Updated `BackEnd/src/db/populateMenu.ts`.
+> - Ran `npm.cmd exec --no -- tsc --noEmit --incremental false` from `BackEnd`. The command passed.
+
+</details>
+
+Updated [populateMenu.ts](C:/Users/yashp/cs320-project/BackEnd/src/db/populateMenu.ts) to use the existing batch helpers in `menuData.ts`. Batching meals by location and dishes by meal reduces database round trips while keeping each dish tied to the correct meal.
+
+1. **Upsert meals once per location.** The previous loop upserted a meal for every dish it encountered. The updated flow collects the location’s meals, normalizes their dates and meal types, and upserts them together. It indexes the returned IDs by date and meal type.
+2. **Upsert menu items once per meal.** The importer collects dishes across the meal’s stations and deduplicates them by name, calories, and serving size before upserting their nutrition rows. When duplicates appear across stations, the first occurrence supplies the station and price.
+3. **Write related records in parallel.** Once the menu-item IDs are available, `insertFoodInfoBatch` handles ingredients and allergens while `insertMealItems` links the dishes to their meals with station names and trimmed prices.
+
+The importer also handles grouped campus locations alongside dining halls, supports optional date filtering by location schedule, and skips invalid scraper nodes and unresolved locations.
+
+**Verification:** The backend TypeScript check passed. Live database behavior and the speedup haven’t been measured.

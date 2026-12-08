@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // Set this only after the backend publishes its menu-item lookup.
-const nutritionPath = process.env.SEARCH_NUTRITION_PATH?.trim();
+const nutritionPath = process.env.SEARCH_NUTRITION_PATH?.trim() || "/api/menu-items/:id";
 if (nutritionPath && !/^\/api\/(?:[\w-]+\/)*:id(?:\/[\w-]+)*$/.test(nutritionPath)) {
   throw new Error("SEARCH_NUTRITION_PATH must be an /api/ path with one :id segment.");
 }
@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     // /api/users/:path* is the profile-edit family (PUT/DELETE allergies and
     // favorite foods); without it those calls 404 against Next's own router.
     const routes = ["/api/auth/:path*", "/api/authenticate", "/api/users", "/api/users/:path*", "/api/menus", "/api/map/:path*",
+      "/api/locations/:id/hours", "/api/locations/:id/is-open",
       "/api/search", "/api/search/partial", "/api/search/best-dining-hall"].map(source => ({ source, destination: `${backend}${source}` }));
     if (nutritionPath) routes.push({ source: "/api/search-nutrition/:id", destination: `${backend}${nutritionPath}` });
     return routes;
