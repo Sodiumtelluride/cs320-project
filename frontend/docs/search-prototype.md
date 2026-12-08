@@ -7,6 +7,8 @@ Both search routes accept `query` and repeated `filter` parameters. The backend 
 - Both routes return every match the backend has, so the list is revealed in pages instead of painted at once: 25 rows at a time, and the next 25 as soon as row 18 of the shown page reaches the bottom edge of the list. Arrowing onto row 18 asks for the same page, and Home/End pull in whatever pages they jump over. Pages are sliced out of the reply that already arrived, so paging sends no extra request and needs no backend change. While rows are still waiting, the footer reads `Showing 25 of 60`; the count above the list always covers the whole reply. Editing the text, changing filters, pressing Enter or retrying starts a new reply, which returns to the first page and the top of the list.
 - Editing the text switches back to suggestions. Clicking a dish or selecting it with the keyboard and pressing Enter opens its details. Hovering alone does not select a dish.
 
+Saved profile allergies preselect matching search filters for both suggestions and full search. Changing filters in the search dialog affects only the current search session. The dialog lists any older profile entries the backend cannot match to a supported allergen.
+
 ## Search responses
 
 Both routes in PR #54 return an array of rows like this:

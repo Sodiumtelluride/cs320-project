@@ -5,7 +5,7 @@ import { MapPin, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { locationLine, searchUrl, type SearchDish, type SearchFilter, type SearchMode } from "@/lib/search/catalogue";
+import { ALLERGENS, locationLine, searchUrl, type SearchDish, type SearchFilter, type SearchMode } from "@/lib/search/catalogue";
 import { SearchFilters } from "./search-filters";
 import { SearchNutritionDialog } from "./search-nutrition-dialog";
 import { useCatalogueSearch } from "./use-catalogue-search";
@@ -23,19 +23,31 @@ function ServingLocations({ dish }: { dish: SearchDish }) {
   </span></> : null;
 }
 
-export function FoodSearch() {
+export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
+  savedAllergies?: readonly string[];
+  accountLoading?: boolean;
+}) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("partial");
-  const [filters, setFilters] = useState<SearchFilter[]>([]);
+  const [extraFilters, setExtraFilters] = useState<SearchFilter[]>([]);
+  const [omittedFilters, setOmittedFilters] = useState<(typeof ALLERGENS)[number][]>([]);
+  const savedNames = savedAllergies.map(name => name.trim().toLowerCase());
+  const defaults = ALLERGENS.filter(name => savedNames.includes(name.toLowerCase()));
+  // An omission applies only while that allergy is saved on the profile.
+  const stillOmitted = omittedFilters.filter(name => defaults.includes(name));
+  if (stillOmitted.length !== omittedFilters.length) setOmittedFilters(stillOmitted);
+  const unsupported = savedAllergies.filter((_, index) => !ALLERGENS.some(name => name.toLowerCase() === savedNames[index]));
+  const filters = [...new Set([...defaults.filter(name => !omittedFilters.includes(name)), ...extraFilters])];
+
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [selected, setSelected] = useState<SearchDish | null>(null);
   const [pages, setPages] = useState(1);
-  const url = searchUrl(query, filters, mode);
+  const url = accountLoading ? null : searchUrl(query, filters, mode);
   const { state, retry } = useCatalogueSearch(url, mode);
   const visible = open && url !== null;
   const results = state.status === "ready" ? state.dishes : NO_RESULTS;
@@ -127,7 +139,12 @@ export function FoodSearch() {
           {query && <button type="button" aria-label="Clear food search" className="absolute top-0 right-0 flex h-10 w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
             onClick={() => { edit(""); input.current?.focus(); }}><X aria-hidden="true" className="size-4" /></button>}
         </div>
-        <SearchFilters filters={filters} onChange={next => { setFilters(next); setActiveIndex(-1); setPages(1); }}
+        <SearchFilters filters={filters} unsupported={unsupported} onChange={next => {
+          setExtraFilters(next.filter(filter => !defaults.some(name => name === filter)));
+          setOmittedFilters(defaults.filter(name => !next.includes(name)));
+          setActiveIndex(-1);
+          setPages(1);
+        }}
           onOpen={() => setOpen(false)} onReturn={() => input.current?.focus()} />
       </div>
       <p id={`${id}-hint`} className="sr-only">Type to search. Press Enter to search, or use the arrow keys and Enter to open a dish. Escape closes the results.</p>

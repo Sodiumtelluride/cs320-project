@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ALLERGENS, DIETS, type SearchFilter } from "@/lib/search/catalogue";
 
-export function SearchFilters({ filters, onChange, onOpen, onReturn }: {
+export function SearchFilters({ filters, unsupported, onChange, onOpen, onReturn }: {
+  unsupported: string[];
   filters: SearchFilter[]; onChange: (next: SearchFilter[]) => void; onOpen: () => void; onReturn: () => void;
 }) {
   function choice(value: SearchFilter, label: string) {
@@ -25,6 +26,7 @@ export function SearchFilters({ filters, onChange, onOpen, onReturn }: {
       <DialogHeader><DialogTitle>Search filters</DialogTitle>
         <DialogDescription>Apply these choices to this food search.</DialogDescription>
       </DialogHeader>
+      {unsupported.length > 0 && <p className="text-sm">Saved allergies without a matching search filter: {unsupported.join(", ")}.</p>}
       <fieldset className="grid grid-cols-2 gap-2">
         <legend className="mb-2 font-semibold">Exclude reported allergens</legend>
         {ALLERGENS.map(value => choice(value, value))}
