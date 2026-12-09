@@ -227,9 +227,12 @@ function GenerateLocationLinks({ locations }: { locations: string[] }) {
 
         // Return a hyperlink to location's menu
         // Separated by commas
-        <a className="text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-        href={`/menus?hall=${encodeURIComponent(locationDictionary[location])}`}
-        key={location}> {location}{index < locations.length - 1 && ", "} </a>
+        <label className="capitalize text-foreground"
+        // Below text to add a link commented out | When clicked on, tries to load nutrition info at the same time, it's a bother. We nuked it
+        // href={`/menus?hall=${encodeURIComponent(locationDictionary[location])}`}
+        key={location}>
+           {location}{index < locations.length - 1 && ", "} 
+        </label>
 
       ))}
     </div>
