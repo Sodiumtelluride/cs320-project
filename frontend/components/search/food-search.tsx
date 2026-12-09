@@ -106,7 +106,7 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
 
   function edit(value: string) {
     setQuery(value);
-    setMode(value.trim().length>5 || value.trimStart().includes(" ") ? "full": "partial");
+    setMode(value.trim().length>4 || value.trimStart().includes(" ") ? "full": "partial");
     setHighlighted(null);
     setPages(1);
     setOpen(true);
