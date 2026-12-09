@@ -22,6 +22,10 @@ function ServingLocations({ dish }: { dish: SearchDish }) {
     <MapPin aria-hidden="true" className="size-3 shrink-0" />{text}
   </span></> : null;
 }
+type Highlight = {
+  results: SearchDish[];
+  index: number;
+}
 
 export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
   savedAllergies?: readonly string[];
@@ -44,16 +48,24 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
   const filters = [...new Set([...defaults.filter(name => !omittedFilters.includes(name)), ...extraFilters])];
 
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const [highlighted, setHighlighted] = useState<Highlight|null> (null);
   const [selected, setSelected] = useState<SearchDish | null>(null);
   const [pages, setPages] = useState(1);
-  const url = accountLoading ? null : searchUrl(query, filters, mode);
-  const { state, retry } = useCatalogueSearch(url, mode);
-  const visible = open && url !== null;
-  const results = state.status === "ready" ? state.dishes : NO_RESULTS;
+  
+  const partialUrl = searchUrl(query, filters, "partial");
+  const partial = useCatalogueSearch(partialUrl, "partial");
+
+  const fullUrl = mode === "full" ? searchUrl(query, filters, "full") : null;
+  const full = useCatalogueSearch(fullUrl, "full");
+
+  const { state, retry } = mode === "full" ? full : partial;
+  const visible = open && partialUrl !== null;
+  const displayed = state.status === "loading" ? partial.state: state
+  const results = displayed.status === "ready" ? displayed.dishes : NO_RESULTS;
   const total = results.length;
   const maxPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const shown = Math.min(total, pages * PAGE_SIZE);
+  const activeIndex = highlighted?.results === results ? highlighted.index : -1;
   const active = results[activeIndex];
   const paged = shown >= total ? results : results.slice(0, shown);
   const optionId = (dish: SearchDish) => `${id}-item-${dish.id}`;
@@ -79,7 +91,7 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
     return Math.min(Math.floor((index + 1 - LOAD_FROM_ROW) / PAGE_SIZE) + 2, maxPages);
   }
   function highlight(index: number) {
-    setActiveIndex(index);
+    setHighlighted({results, index});
     setPages(current => Math.max(current, pagesNeededFor(index)));
   }
 
@@ -94,18 +106,18 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
 
   function edit(value: string) {
     setQuery(value);
-    setMode("partial");
-    setActiveIndex(-1);
+    setMode(value.trim().length>5 || value.trimStart().includes(" ") ? "full": "partial");
+    setHighlighted(null);
     setPages(1);
     setOpen(true);
   }
   function choose(dish: SearchDish) {
     setSelected(dish);
     setOpen(false);
-    setActiveIndex(-1);
+    setHighlighted(null);
   }
   function navigate(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || !url) return;
+    if (event.nativeEvent.isComposing || !partialUrl) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setOpen(true);
@@ -119,7 +131,7 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
       if (visible && active) choose(active);
       else { setOpen(true); setMode("full"); setPages(1); if (mode === "full" && state.status === "error") retry(); }
     } else if (event.key === "Escape") {
-      setOpen(false); setActiveIndex(-1);
+      setOpen(false); setHighlighted(null);
     }
   }
 
@@ -142,7 +154,7 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
         <SearchFilters filters={filters} unsupported={unsupported} onChange={next => {
           setExtraFilters(next.filter(filter => !defaults.some(name => name === filter)));
           setOmittedFilters(defaults.filter(name => !next.includes(name)));
-          setActiveIndex(-1);
+          setHighlighted(null);
           setPages(1);
         }}
           onOpen={() => setOpen(false)} onReturn={() => input.current?.focus()} />
