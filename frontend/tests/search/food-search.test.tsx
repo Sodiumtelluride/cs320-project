@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FoodSearch } from "@/components/search/food-search";
 import { getSearchResults } from "@/lib/search/catalogue";
-import { responseCookiesToRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 
 vi.mock("@/components/menus/favorite-food-toggle", () => ({ FavoriteFoodToggle: () => null }));
 
@@ -305,7 +304,7 @@ describe("Catalogue search", () => {
     fireEvent.focus(input); fireEvent.blur(input, { relatedTarget: document.body });
     expect(screen.queryByRole("listbox")).toBeNull();
   });
-  it("correctly starts enhanced search when the query reaches fix characters", async() =>{
+  it("correctly starts enhanced search when the query reaches five characters", async() =>{
     fetcher.mockImplementation(url => ok(
       url.startsWith("/api/search?")
         ? [row(2, "Enhanced Search", 10)]

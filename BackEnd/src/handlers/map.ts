@@ -34,7 +34,7 @@ const hallLocations: Record<string, geoCoord> = {
     "Snack Overflow": {latitude: 42.395369232864866, longitude: -72.53044436090401},
     "Whitmore Café": {latitude: 42.38585930891549, longitude: -72.52639276090419},
     "Worcester Café": {latitude: 42.39329704323235, longitude: -72.52550655609356},
-    "The Hub": {latitude: 42.38729723337573, longitude: -72.51327983206828},
+    "The Hub": {latitude:  42.398047438126795, longitude: -72.5269164786701},
     "Terrace": {latitude: 42.3836478546942, longitude: -72.52635608128175},
     "Newman Café": {latitude: 42.38765615767819, longitude: -72.52193547624822},
 
