@@ -41,7 +41,7 @@ const hallLocations: Record<string, geoCoord> = {
     // Rest
     // "HERTER CAFÉ": {latitude: 42.38747140261442, longitude: -72.52715660614095}, temporarily closed
     // "hampton": {latitude: 42.382903326101726, longitude: -72.52972028156998}, permanantly closed
-    "BLUE WALL & PEOPLE’S ORGANIC COFFE": {latitude: 42.391543947239924, longitude: -72.52669343118993}
+    "BLUE WALL & PEOPLE’S ORGANIC COFFEE": {latitude: 42.391543947239924, longitude: -72.52669343118993}
 };
 
 const hallHours = [
