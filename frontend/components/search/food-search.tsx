@@ -222,7 +222,7 @@ const locationDictionary: Record<string, string> = {
 
 function GenerateLocationLinks({ locations }: { locations: string[] }) {
   return (
-    <div>
+    <span>
       {locations.map((location, index) => (
 
         // Return a hyperlink to location's menu
@@ -235,6 +235,6 @@ function GenerateLocationLinks({ locations }: { locations: string[] }) {
         </label>
 
       ))}
-    </div>
+    </span>
   );
 }
