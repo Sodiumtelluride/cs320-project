@@ -275,22 +275,24 @@ export class Searcher{
     
     private wordSimilarity(userSearch : string, mealName : string, isMealName = false) : number {
         
-        const item1 = userSearch.toLowerCase();
-        const item2 = mealName.toLowerCase();
-        const minWordLength = Math.min(userSearch.length,3);
+        let item1 = userSearch.toLowerCase();
+        let item2 = mealName.toLowerCase();
+        if (item1 > item2) [item2, item1] = [item1, item2];
+        const minWordLength = Math.min(item1.length,3);
         if(isMealName && item1 == item2) return 100000;
 
         let similarity = 0;
-        
-        let words1 = this.splitCache.get(item1);
+        const key1 = `${minWordLength}:${item1}`;
+        let words1 = this.splitCache.get(key1);
         if(!words1) {
             words1 = new Set<string>(item1.split(" ").filter(word => word.length >= minWordLength));
-            this.splitCache.set(item1,words1)
+            this.splitCache.set(key1,words1)
         }
-        let words2 = this.splitCache.get(item2);
+        const key2 = `${minWordLength}:${item2}`;
+        let words2 = this.splitCache.get(key2);
         if(!words2) {
             words2 = new Set<string>(item2.split(" ").filter(word => word.length >= minWordLength));
-            this.splitCache.set(item2,words2)
+            this.splitCache.set(key2,words2)
         }
         let toAdd : number;
         let wordsMatched = 0;
@@ -316,7 +318,7 @@ const storedSimilarity = new Map<string, Map<string, number>>();
 let tempMap : Map<string, number>;
 function compareSpelling(word1 : string, word2 : string) : number {
     
-
+    if (word1 > word2) [word2, word1] = [word1, word2];
     if(Math.abs(word1.length - word2.length) > 2) return 0;
     if (Math.abs(word1.length - word2.length) * 3 >= word2.length) return 0;
 
