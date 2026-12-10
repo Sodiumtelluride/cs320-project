@@ -74,6 +74,7 @@ const PORT = Number(process.env.PORT) || 3001;
 if (!process.env.VITEST) {
   app.listen(PORT, () => {
     console.log(`UMass Dining Common backend is listening on http://localhost:${PORT}`);
+    void fetch(`http://127.0.0.1:${PORT}/api/search?query=a`).catch(() => {});
     // An automated scrape call would go here — find some way to do that once in
     // the morning or something later.
   });
