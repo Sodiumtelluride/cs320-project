@@ -80,12 +80,12 @@ describe("Catalogue search", () => {
 
   it("keeps tied suggestions in backend order without a count, even when all scores are zero", async () => {
     fetcher.mockImplementation(() => ok([row(37, "Chili"), row(15, "Cold noodles"), row(4, "Winter squash")]));
-    start("  rice & beans  ");
+    start(" rice");
     const options = await screen.findAllByRole("option");
     expect(options.map(option => option.textContent)).toEqual(["Chili", "Cold noodles", "Winter squash"]);
     expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
     expect(request(0).pathname).toBe("/api/search/partial");
-    expect([...request(0).searchParams]).toEqual([["query", "rice & beans"]]); // No date or hall.
+    expect([...request(0).searchParams]).toEqual([["query", "rice"]]); // No date or hall.
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -104,7 +104,7 @@ describe("Catalogue search", () => {
     expect(screen.getAllByRole("option")).toHaveLength(24);
     expect(screen.queryByRole("option", { name: "Dish 0" })).toBeNull();
 
-    fireEvent.change(input, { target: { value: "salmon" } });
+    fireEvent.change(input, { target: { value: "salm" } });
     expect(await screen.findAllByRole("option")).toHaveLength(20);
     expect(screen.queryByText(/^\d+ results?$/)).toBeNull();
   });
@@ -160,7 +160,7 @@ describe("Catalogue search", () => {
     fireEvent.scroll(screen.getByRole("listbox"));
     expect(screen.getAllByRole("option")).toHaveLength(50);
 
-    fireEvent.change(input, { target: { value: "dish two" } });
+    fireEvent.change(input, { target: { value: "soup" } });
     expect(await screen.findAllByRole("option")).toHaveLength(20); // suggestions keep their 20-row limit
     expect(screen.queryByText(/^Showing/)).toBeNull();
   });
@@ -304,6 +304,43 @@ describe("Catalogue search", () => {
     fireEvent.focus(input); fireEvent.blur(input, { relatedTarget: document.body });
     expect(screen.queryByRole("listbox")).toBeNull();
   });
+  it("correctly starts enhanced search when the query reaches five characters", async() =>{
+    fetcher.mockImplementation(url => ok(
+      url.startsWith("/api/search?")
+        ? [row(2, "Enhanced Search", 10)]
+        : [row(1, "Fast Search")]
+    ))
+
+    const input = start("pizz");
+    expect(await screen.findByRole("option", {name: "Fast Search"})).toBeTruthy();
+    expect(request(0).pathname).toBe("/api/search/partial");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, {target: {value: "pizza"}});
+    expect(await screen.findByRole("option", {name: "Enhanced Search"})).toBeTruthy();
+
+  })
+  it("keeps fast suggestions visible after typing a space while enhanced loads", async() =>{
+    let finishSearch!: (repsonse: Response) => void;
+    const pendingSearch = new Promise<Response>(resolve => {finishSearch = resolve});
+
+    fetcher.mockImplementation(url =>
+      url.startsWith("/api/search?")
+        ? pendingSearch
+        : ok([row(1, "Fast Search")])
+    )  
+    const input = start("rice");
+    await screen.findByRole("option", {name: "Fast Search"});
+    fireEvent.change(input, {target: {value: "rice "}})
+    expect(screen.getByRole("option", {name: "Fast Search"})).toBeTruthy();
+
+    finishSearch(Response.json([row(2, "Enhanced Search", 10)]))
+
+    expect(await screen.findByRole("option", {name: "Enhanced Search"})).toBeTruthy();
+    expect(screen.queryByRole("option", {name: "Fast Search"})).toBeNull();
+
+
+  })
 });
 
 describe("Nutrition on selection", () => {
