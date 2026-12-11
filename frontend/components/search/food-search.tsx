@@ -171,8 +171,14 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
           {paged.map((dish, index) => <li key={dish.id} id={optionId(dish)} role="option" aria-selected={activeIndex === index}
             onMouseDown={e => e.preventDefault()} onClick={() => choose(dish)}
             className={cn("cursor-pointer px-4 py-2 hover:bg-accent hover:text-primary", activeIndex === index && "bg-accent text-primary")}>
+
+
+            {/* Partial search only returns [], so only show the location on full search*/}
             <span className="block text-sm font-medium">{dish.name}</span>
-            <ServingLocations dish={dish} />
+            {dish.locationsToday && dish.locationsToday.length > 0 ? <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+              Available at: <MapPin aria-hidden="true" className="size-3 shrink-0" /> <GenerateLocationLinks locations={dish.locationsToday}/>
+            </span> : <ServingLocations dish={dish} />}
+            
           </li>)}
         </ul>
         {state.status === "ready" && shown < total && <p className="border-t px-4 py-2 text-xs text-muted-foreground">
@@ -186,5 +192,61 @@ export function FoodSearch({ savedAllergies = [], accountLoading = false }: {
       </div>}
       <SearchNutritionDialog dish={selected} returnFocusRef={input} onClose={() => setSelected(null)} />
     </div>
+  );
+}
+
+// Keys: Text retrieved from DB - Values: Menu Location for URL
+const locationDictionary: Record<string, string> = {
+  "berkshire": "berkshire",
+  "worcester": "worcester",
+  "franklin": "franklin",
+  "hampshire": "hampshire",
+  "Berkshire Grab ’n Go": "berkshire-grab-n-go",
+  "Worcester Grab ’n Go": "worcester-grab-n-go",
+  "Hampshire Grab ’n Go": "hampshire-grab-n-go",
+  "Franklin Grab ’n Go": "franklin-grab-n-go",
+  "Whitmore Café": "whitmore-cafe",
+  "Procrastination Station": "procrastination-station",
+  "Courtside Café": "courtside-cafe",
+  "Worcester Café": "worcester-cafe",
+  "ISB Café": "isb-cafe",
+  "Hampshire Café": "hampshire-cafe",
+  "Roots Café": "roots-cafe",
+  "Morrill Café": "morrill-cafe",
+  "Peet’s Coffee & Tea": "peets-coffee-tea",
+  "The Hub": "the-hub",
+  "Argo Tea": "argo-tea",
+  "Newman Café": "newman-cafe",
+  "Snack Overflow": "snack-overflow",
+  "Post & Bean Café": "post-and-bean-cafe",
+  "Carney Café": "carney-cafe",
+  "Terrace": "terrace",
+  "Harvest Market": "harvest-market",
+  "People’s Organic Coffee": "peoples-organic-coffee",
+  "Tavola": "tavola",
+  "Green Fields": "green-fields",
+  "Tamales": "tamales",
+  "Wasabi": "wasabi",
+  "Deli Delish": "deli-delish",
+  "Star Ginger": "star-ginger",
+  "The Grill": "the-grill"
+};
+
+function GenerateLocationLinks({ locations }: { locations: string[] }) {
+  return (
+    <span>
+      {locations.map((location, index) => (
+
+        // Return a hyperlink to location's menu
+        // Separated by commas
+        <label className="capitalize text-foreground"
+        // Below text to add a link commented out | When clicked on, tries to load nutrition info at the same time, it's a bother. We nuked it
+        // href={`/menus?hall=${encodeURIComponent(locationDictionary[location])}`}
+        key={location}>
+           {location}{index < locations.length - 1 && ", "} 
+        </label>
+
+      ))}
+    </span>
   );
 }

@@ -59,7 +59,7 @@ describe("Catalogue search", () => {
     const input = start("sa");
     fireEvent.keyDown(input, { key: "Enter" });
     await screen.findByText("1 result");
-    fireEvent.click(screen.getByRole("option", { name: "Salmon" }));
+    fireEvent.click(screen.getByRole("option", { name: "SalmonAvailable at: Worcester" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Salmon" }));
     await dialog.findByText("210");
     expect(dialog.queryByText(/Worcester/)).toBeNull();
@@ -175,9 +175,9 @@ describe("Catalogue search", () => {
     start("food");
     const [chili, noodles, pilaf, stew] = await screen.findAllByRole("option");
     expect(chili.textContent).toBe("Chili Locations: Berkshire, Worcester");
-    expect(noodles.textContent).toBe("Cold noodles Locations: Franklin, Hampshire · Listed today at: Hampshire");
+    expect(noodles.textContent).toBe("Cold noodlesAvailable at:  Hampshire");
     expect(pilaf.textContent).toBe("Pilaf Locations: Franklin · Not listed today");
-    expect(stew.textContent).toBe("Stew Listed today at: Worcester");
+    expect(stew.textContent).toBe("StewAvailable at:  Worcester");
     fireEvent.click(chili);
     const dialog = within(await screen.findByRole("dialog", { name: "Chili" }));
     expect(dialog.getByText("Locations: Berkshire, Worcester")).toBeTruthy();
@@ -195,7 +195,7 @@ describe("Catalogue search", () => {
     start("dish");
     const options = await screen.findAllByRole("option");
     expect(options.map(option => option.textContent)).toEqual([
-      "Tempeh Locations: Franklin", "Pasta Locations: Berkshire", "Rice Listed today at: Worcester", "Soup",
+      "Tempeh Locations: Franklin", "Pasta Locations: Berkshire", "RiceAvailable at:  Worcester", "Soup",
     ]);
   });
 
