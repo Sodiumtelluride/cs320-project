@@ -21,7 +21,7 @@ const hallLocations: Record<string, geoCoord> = {
 
     
     // Around Campus
-    "Margo Tea": {latitude: 42.38981208068389, longitude: -72.5282518148883},
+    "Argo Tea": {latitude: 42.383053098311954, longitude:  -72.5297312220885},
     "The Commonwealth Restaurant": {latitude: 42.393295880738165, longitude: -72.52550681488835},
     "Courtside Café": {latitude: 42.38887455744738, longitude: -72.53170068974003},
     "Hampshire Café": {latitude: 42.38384194638489, longitude: -72.53052168544146},
