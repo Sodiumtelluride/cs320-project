@@ -196,12 +196,12 @@ export class Searcher{
 
     private getScore(userSearch : string, mealName : string, ingredientNode : DataNode) : number{
         let score = 0;
-        score += this.wordSimilarity(userSearch,mealName, true);
+        score += this.wordSimilarity(userSearch,mealName, true) * 1.5;
 
 
         const ingredients = this.getIngredientsFromNode(ingredientNode);
         for(const ingredient of ingredients){
-            score += this.wordSimilarity(userSearch,ingredient)/(ingredients.length);
+            score += this.wordSimilarity(userSearch,ingredient)/Math.max((ingredients.length),3);
         }
 
         return score;
@@ -359,7 +359,7 @@ function compareSpelling(word1 : string, word2 : string) : number {
 
     const distance = matrix[word1.length]![word2.length]!;
     const similarity = 1 - (distance)/word2.length;
-    const finalSim = (similarity > .65)? similarity : 0;
+    const finalSim = (similarity > .65)? similarity * .8 : 0;
 
     if(storedWord1) {
         storedWord1.set(word2, finalSim);
