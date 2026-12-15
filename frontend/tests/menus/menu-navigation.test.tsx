@@ -42,7 +42,7 @@ describe("Header dining navigation", () => {
     expect(within(panel).getAllByRole("button").map((button) => button.textContent)).toEqual(["Grab ’n Go", "Around Campus", "Campus Center"]);
   });
 
-  it("opens the four Grab ’n Go links and switches to all sixteen Around Campus links", () => {
+  it("opens the four Grab ’n Go links and switches to all fourteen Around Campus links", () => {
     openWithMouse();
     fireEvent.pointerEnter(screen.getByRole("button", { name: "Grab ’n Go" }), { pointerType: "mouse" });
     const grab = screen.getByRole("list", { name: "Grab ’n Go locations" });
@@ -51,8 +51,8 @@ describe("Header dining navigation", () => {
     fireEvent.pointerEnter(screen.getByRole("button", { name: "Around Campus" }), { pointerType: "mouse" });
     expect(screen.queryByRole("list", { name: "Grab ’n Go locations" })).toBeNull();
     const campus = screen.getByRole("list", { name: "Around Campus locations" });
-    expect(within(campus).getAllByRole("link")).toHaveLength(16);
-    expect(within(campus).getByRole("link", { name: "Whitmore Café" }).getAttribute("href")).toBe("/menus?hall=whitmore-cafe");
+    expect(within(campus).getAllByRole("link")).toHaveLength(14);
+    expect(within(campus).getByRole("link", { name: "Procrastination Station" }).getAttribute("href")).toBe("/menus?hall=procrastination-station");
     expect(within(campus).getByRole("link", { name: "Terrace" }).getAttribute("href")).toBe("/menus?hall=terrace");
   });
 
@@ -120,7 +120,7 @@ describe("Header dining navigation", () => {
     act(() => category.focus());
     fireEvent.keyDown(category, { key: "ArrowRight" });
     act(() => vi.runOnlyPendingTimers());
-    const firstLocation = screen.getByRole("link", { name: "Whitmore Café" });
+    const firstLocation = screen.getByRole("link", { name: "Procrastination Station" });
     expect(document.activeElement).toBe(firstLocation);
     fireEvent.keyDown(firstLocation, { key: "ArrowLeft" });
     expect(document.activeElement).toBe(category);

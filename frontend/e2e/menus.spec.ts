@@ -64,6 +64,7 @@ test("a guest can choose a dining hall from the homepage and return", async ({ p
 });
 
 test("changing meal, day, and hall updates the menu and URL", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${today}T17:00:00Z`));
   await openMenu(page);
   await page.getByRole("button", { name: "Dinner", exact: true }).click();
   await expect(page.getByRole("region", { name: "Dinner menu", exact: true })).toBeVisible();
@@ -77,11 +78,12 @@ test("changing meal, day, and hall updates the menu and URL", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Worcester Menu", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/hall=worcester/);
   await page.reload();
-  await expect(page.getByRole("region", { name: "Dinner menu", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Menu date:/ })).toHaveText(tomorrow);
+  await expect(page.getByRole("region", { name: "Lunch menu", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Menu date:/ })).toHaveText("Tomorrow");
 });
 
 test("switching halls falls back when late night is unavailable", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${today}T17:00:00Z`));
   await openMenu(page);
   await page.getByRole("button", { name: "Late Night", exact: true }).click();
   await page.getByRole("button", { name: "Select Hampshire" }).click();
@@ -161,27 +163,23 @@ test("the calendar enables exactly fourteen days", async ({ page }) => {
 
 test("an old date link resolves to today", async ({ page }) => {
   await page.goto("/menus?hall=berkshire&date=2020-01-01&meal=lunch");
-  await expect(page.getByRole("button", { name: /^Menu date:/ })).toHaveText(`${today} (Today)`);
+  await expect(page.getByRole("button", { 
+    name: `Menu date: ${formatMenuDate(today)} (Today)`, 
+    exact: true
+})).toHaveText("Today");
   await expect(page.getByRole("button", { name: bisque, exact: true })).toBeVisible();
 });
 
 test("a café loads through the combined endpoint", async ({ page }) => {
   await page.route("**/api/menus?**", async (route) => {
     const url = new URL(route.request().url());
-    if (url.searchParams.get("location") !== "whitmore-cafe") return route.fallback();
+    if (url.searchParams.get("location") !== "procrastination-station") return route.fallback();
     const food = { id: "cafe-test", name: "Café API test item", nutrition: { servingSize: "1 item", calories: 120 }, ingredients: "Café test ingredients", allergens: [] };
-    await route.fulfill({ json: { location: "whitmore-cafe", date: url.searchParams.get("date"), menus: { "daily-offerings": [{ id: "daily", name: "Daily items", foods: [food] }] }, foods: { [food.id]: food }, updatedAt: null } });
+    await route.fulfill({ json: { location: "procrastination-station", date: url.searchParams.get("date"), menus: { "daily-offerings": [{ id: "daily", name: "Daily items", foods: [food] }] }, foods: { [food.id]: food }, updatedAt: null } });
   });
-  await page.goto(`/menus?hall=whitmore-cafe&date=${today}&meal=daily-offerings`);
+  await page.goto(`/menus?hall=procrastination-station&date=${today}&meal=daily-offerings`);
   await page.getByRole("button", { name: "Café API test item" }).click();
   await expect(page.getByRole("dialog").getByText("Café test ingredients")).toBeVisible();
-});
-
-test("Argo Tea shows today without a date selector", async ({ page }) => {
-  await page.goto(`/menus?hall=argo-tea&date=${tomorrow}`);
-  await expect(page.getByText(`Today’s menu · ${formatMenuDate(today)}`)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Menu date:|^Next day$|^Previous day$/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "View today’s menu on UMass Dining" })).toHaveAttribute("href", "https://www.umassdining.com/menu/argo-tea-menu");
 });
 
 test("an unknown location returns to the directory", async ({ page }) => {

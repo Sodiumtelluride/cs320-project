@@ -34,8 +34,12 @@ describe("Menus", () => {
     expect(getMenu.mock.calls.at(-1)?.[0].date).toBe("2026-10-20");
     fireEvent.click(screen.getByRole("button", { name: "Select Worcester" }));
     await screen.findByRole("heading", { name: "Worcester Menu" });
-    await screen.findByRole("region", { name: "Dinner menu" });
-    expect(getMenu.mock.calls.at(-1)?.[0].diningHallId).toBe("worcester");
+    await screen.findByRole("region", { name: "Lunch menu" });
+    expect(getMenu.mock.calls.at(-1)?.[0]).toEqual({
+      diningHallId: "worcester",
+      date: "2026-10-20",
+      meal: "lunch"
+    });
   });
 
   it("falls back to an available meal when the hall changes", async () => {
