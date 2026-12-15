@@ -82,13 +82,13 @@ describe("Menu page API integration", () => {
       }
       return fetcher(input);
     });
-    render(<MenuPage initialHallId="whitmore-cafe" initialDate="2026-11-09" initialMeal="daily-offerings" />);
+    render(<MenuPage initialHallId="procrastination-station" initialDate="2026-11-09" initialMeal="daily-offerings" />);
     await screen.findByRole("button", { name: "API test item" });
     fireEvent.click(screen.getByRole("button", { name: "Next day" }));
     await screen.findByRole("button", { name: "API test item" });
     expect(fetcher).toHaveBeenCalledTimes(2);
     const url = new URL(String(fetcher.mock.calls[1][0]), "http://localhost");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ location: "whitmore-cafe", date: "2026-11-10" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ location: "procrastination-station", date: "2026-11-10" });
     expect(new URLSearchParams(window.location.search).get("date")).toBe("2026-11-10");
   });
   it("shows hours for a location and updates when changing a location", async () =>{

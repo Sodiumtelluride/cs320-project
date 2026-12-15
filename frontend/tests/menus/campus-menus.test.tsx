@@ -40,8 +40,8 @@ describe("Campus dining navigation", () => {
     expect(screen.queryByRole("link", { name: "View Whitmore Café menu" })).toBeNull();
     view.unmount();
     render(<DiningCategoryPage categoryId="around-campus" />);
-    expect(screen.getAllByRole("link", { name: /^View .+ menu$/ })).toHaveLength(16);
-    expect(screen.getByRole("link", { name: "View Whitmore Café menu" }).getAttribute("href")).toBe("/menus?hall=whitmore-cafe");
+    expect(screen.getAllByRole("link", { name: /^View .+ menu$/ })).toHaveLength(14);
+    expect(screen.getByRole("link", { name: "View Procrastination Station menu" }).getAttribute("href")).toBe("/menus?hall=procrastination-station");
   });
 
   it("routes category links to directories and every location to the shared menu", async () => {
@@ -56,7 +56,7 @@ describe("Campus dining navigation", () => {
       expect(page.props.initialHallId).toBe(location.id);
       expect(location.meals).toContain(page.props.initialMeal);
     }
-    const page = await MenusRoute({ searchParams: Promise.resolve({ hall: "whitmore-cafe", date: "2026-10-27", meal: "daily-offerings" }) });
+    const page = await MenusRoute({ searchParams: Promise.resolve({ hall: "procrastination-station", date: "2026-10-27", meal: "daily-offerings" }) });
     expect(page.props.initialMeal).toBe("daily-offerings");
   });
 
@@ -113,30 +113,6 @@ describe("Unpopulated campus menu endpoints", () => {
 });
 
 describe("Campus backend responses", () => {
-  it("shows Argo Tea for today even when switching from a future café menu", async () => {
-    const fetcher = vi.fn<typeof fetch>(async (input) => pendingMenu(new Request(String(input))));
-    const source = createHttpMenuDataSource({ baseUrl: "http://localhost/api/menu-pending", mode: "pending", fetcher });
-    const page = await MenusRoute({ searchParams: Promise.resolve({ hall: "argo-tea", date: "2026-10-30" }) });
-    expect(page.props.initialDate).toBe("2026-10-27");
-
-    render(<MenuPage initialHallId="whitmore-cafe" initialDate="2026-10-30" dataSource={source} />);
-    expect(screen.getByRole("button", { name: /^Menu date:/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Select Argo Tea" }));
-    await screen.findByText("Menu information is not available yet.");
-    const heading = screen.getByRole("heading", { name: "Argo Tea Menu" });
-    expect(heading.nextElementSibling?.textContent).toBe("Today");
-    expect(screen.queryByRole("button", { name: /^Menu date:|^Previous day$|^Next day$/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "View today’s menu on UMass Dining" }).getAttribute("href")).toBe("https://www.umassdining.com/menu/argo-tea-menu");
-    const request = new URL(String(fetcher.mock.calls.at(-1)?.[0]));
-    expect(request.searchParams.get("diningHallId")).toBe("argo-tea");
-    expect(request.searchParams.get("date")).toBe("2026-10-27");
-    expect(new URLSearchParams(window.location.search).get("date")).toBe("2026-10-27");
-
-    fireEvent.click(screen.getByRole("button", { name: "Select Whitmore Café" }));
-    await screen.findByText("Menu information is not available yet.");
-    expect(screen.getByRole("button", { name: /^Menu date:/ })).toBeTruthy();
-  });
-
   it("displays returned café items, prices, tags and details through the HTTP adapter", async () => {
     const fetcher = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input));
@@ -147,7 +123,7 @@ describe("Campus backend responses", () => {
       return Response.json({ ...query, updatedAt: null, stations: [{ id: "daily", name: "Daily items", foods: [{ id: "integration-item", name: "Integration test item", price: "$4.50", dietaryTags: ["vegetarian"], carbonRating: "B" }] }] } satisfies MenuResponse);
     });
     const source = createHttpMenuDataSource({ baseUrl: "http://localhost/api", fetcher });
-    render(<MenuPage initialHallId="whitmore-cafe" initialDate="2026-10-27" initialMeal="daily-offerings" dataSource={source} />);
+    render(<MenuPage initialHallId="procrastination-station" initialDate="2026-10-27" initialMeal="daily-offerings" dataSource={source} />);
     const food = await screen.findByRole("button", { name: "Integration test item" });
     expect(screen.getByText("$4.50")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Daily Offerings" }).getAttribute("aria-pressed")).toBe("true");
@@ -156,7 +132,7 @@ describe("Campus backend responses", () => {
     await within(dialog).findByRole("heading", { name: "Nutrition Facts" });
     expect(within(dialog).getByText("Test ingredients")).toBeTruthy();
     expect(within(dialog).getByText("Milk")).toBeTruthy();
-    expect(fetcher.mock.calls.at(-1)?.[0]).toContain("/foods/integration-item?diningHallId=whitmore-cafe&date=2026-10-27&meal=daily-offerings");
+    expect(fetcher.mock.calls.at(-1)?.[0]).toContain("/foods/integration-item?diningHallId=procrastination-station&date=2026-10-27&meal=daily-offerings");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(food));
@@ -168,6 +144,6 @@ describe("Campus backend responses", () => {
     expect(parseFoodDetails({ ...details, price: undefined }).price).toBeNull();
     expect(() => parseFoodDetails({ ...details, price: 4.5 })).toThrow("invalid response");
     expect(getCategoryLocations("grab-n-go")).toHaveLength(4);
-    expect(getCategoryLocations("around-campus")).toHaveLength(16);
+    expect(getCategoryLocations("around-campus")).toHaveLength(14);
   });
 });

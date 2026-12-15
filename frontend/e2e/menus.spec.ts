@@ -173,20 +173,13 @@ test("an old date link resolves to today", async ({ page }) => {
 test("a café loads through the combined endpoint", async ({ page }) => {
   await page.route("**/api/menus?**", async (route) => {
     const url = new URL(route.request().url());
-    if (url.searchParams.get("location") !== "whitmore-cafe") return route.fallback();
+    if (url.searchParams.get("location") !== "procrastination-station") return route.fallback();
     const food = { id: "cafe-test", name: "Café API test item", nutrition: { servingSize: "1 item", calories: 120 }, ingredients: "Café test ingredients", allergens: [] };
-    await route.fulfill({ json: { location: "whitmore-cafe", date: url.searchParams.get("date"), menus: { "daily-offerings": [{ id: "daily", name: "Daily items", foods: [food] }] }, foods: { [food.id]: food }, updatedAt: null } });
+    await route.fulfill({ json: { location: "procrastination-station", date: url.searchParams.get("date"), menus: { "daily-offerings": [{ id: "daily", name: "Daily items", foods: [food] }] }, foods: { [food.id]: food }, updatedAt: null } });
   });
-  await page.goto(`/menus?hall=whitmore-cafe&date=${today}&meal=daily-offerings`);
+  await page.goto(`/menus?hall=procrastination-station&date=${today}&meal=daily-offerings`);
   await page.getByRole("button", { name: "Café API test item" }).click();
   await expect(page.getByRole("dialog").getByText("Café test ingredients")).toBeVisible();
-});
-
-test("Argo Tea shows today without a date selector", async ({ page }) => {
-  await page.goto(`/menus?hall=argo-tea&date=${tomorrow}`);
-  await expect(page.getByText("Today", {exact: true})).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Menu date:|^Next day$|^Previous day$/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "View today’s menu on UMass Dining" })).toHaveAttribute("href", "https://www.umassdining.com/menu/argo-tea-menu");
 });
 
 test("an unknown location returns to the directory", async ({ page }) => {
